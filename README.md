@@ -1,5 +1,7 @@
 # 老板助理团（boss-team）
 
+0.9.1：总助先看谁负责再看大小；派单档位拆成已送到、对方已接手。
+
 > 作者：A梦 (ameng) · Apache-2.0 · 自由使用和分享，请保留署名 · https://github.com/zifeixu85/boss-team
 
 ## 这是什么
