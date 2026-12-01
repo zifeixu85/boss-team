@@ -81,52 +81,72 @@ function bigrams(s) {
   for (let i = 0; i + 1 < k.length; i++) out.add(k[i] + k[i + 1])
   return out
 }
+// 做事规矩三位共用、只说一次；三位差在个性和语气。下面这些词多半是流程动作，不是性情。
+const PROCESS = /查|核|列|报|派|交|记|排|汇总|跟进|对一下|流程|节点|清单|负责人|先办|验收|出处/
+const TEMPER = /笑|乐|急|慌|稳|静|耐心|热情|热乎|温和|和气|直爽|直接|冷静|淡定|好奇|心软|嘴硬|害羞|话多|话少|嗓门|语气|口气|玩笑|逗|夸|安慰|调侃|吐槽|感叹|哈哈|表情|客气|亲近|老朋友|拍拍|叹气|皱眉|眨眼|脸红|不急|不恼|不催|陪/
+const SCHOOL = /([\p{Script=Han}A-Za-z]{2,14}(?:大学|学院))/u
+const reportOf = (s) => s.match(/^\s*(?:[-*]\s*)?(?:她会这样说|他会这样说|它会这样说|这样跟你说|汇报|开口)[：:]\s*[“「"]([\s\S]+?)[”」"]\s*$/m)?.[1]?.trim() || ''
+const numbers = (s) => [...s.normalize('NFKC').matchAll(/\d+/g)].map(m => m[0])
+function overlap(a, b) {
+  const x = bigrams(a), y = bigrams(b)
+  return [...x].filter(g => y.has(g)).length / Math.max(1, Math.min(x.size, y.size))
+}
 export function checkCandidates(text, options = {}) {
-  const errors = [], fail = (code, message) => errors.push({ code, message })
-  const notes = ['通过只表示三个人选这一屏结构齐全、彼此有差别；三个人是否真的不一样、是否只用了老板资料里的事，仍要逐条读。']
+  const errors = [], warnings = [], fail = (code, message) => errors.push({ code, message })
+  const notes = ['通过只表示这一屏结构齐全、三段话的数字和关键词对得上、措辞不雷同；学校是否真实存在、该校有没有这个专业，脚本核不了，要自己确认；三位的语气是否一听就不同、结论和要老板定的事是否真的一样、有没有编老板没有的业务，仍要逐条读。']
   const twin = options.kind === '分身'
   let samples = []
   try { samples = listSamples(options.samplesRoot) } catch (e) { fail('SAMPLES', e.message) }
   if (PLACEHOLDER.test(text)) fail('CANDIDATE_PLACEHOLDER', '三个人选这一屏仍有未填的占位')
   const event = lineOf(text, '同一件(?:事|纠结的事)')
-  if (size(event) < 8) fail('CANDIDATE_EVENT', '开头缺“同一件事：老板资料里的一件真事（带出处）”，三个人要对同一件事各说一句')
+  if (size(event) < 8) fail('CANDIDATE_EVENT', '开头缺“同一件事：老板资料里的一件真事（带出处）”，三个人要对同一件事各说一遍')
+  const rules = text.match(/^.*(?:不管选谁|不管选哪(?:位|种)|做事的规矩都一样).*$/m)?.[0] || ''
+  if (size(rules) < 20) fail('CANDIDATE_RULES', '要有一行“不管选谁，做事的规矩都一样：……”，把接单、谁负责、哪些要你定说一次；三位不在做事规矩上分高下')
   const people = parseCandidates(text)
   if (people.length !== 3) fail('CANDIDATE_COUNT', `须正好三个人选（“### 1. 头像名字”），实际 ${people.length} 个`)
   const eventGrams = bigrams(event)
+  let processHeavy = 0
   for (const [i, p] of people.entries()) {
     const who = `第 ${i + 1} 位“${p.name}”`
     if (!p.avatar) fail('CANDIDATE_AVATAR', `${who}：小标题缺头像`)
     if (samples.some(s => s.names.some(n => key(n) === key(p.name)))) fail('CANDIDATE_SAMPLE', `${who}：名字与仓库样例重合`)
     if (p.avatar && samples.some(s => key(s.avatar) === key(p.avatar))) fail('CANDIDATE_SAMPLE_AVATAR', `${who}：头像与仓库样例重合`)
     if (twin) {
-      if (size(lineOf(p.text, '它是谁')) < 8) fail('CANDIDATE_TWIN', `${who}：缺“它是谁：”这一种像你的方式（和你是什么关系）`)
-      const why = lineOf(p.text, '凭什么反对你')
-      if (size(why) < 8 || !/出处|来源|原话|\[\[|《|“/.test(why)) fail('CANDIDATE_TWIN', `${who}：缺“凭什么反对你：”及你自己说过的话或出处`)
+      if (size(lineOf(p.text, '它是谁')) < 8) fail('CANDIDATE_TWIN', `${who}：缺“它是谁：”这一种像你的方式（和你是什么关系、用什么口气跟你说话）`)
     } else {
       if (size(lineOf(p.text, '名字由来')) < 6) fail('CANDIDATE_ORIGIN', `${who}：缺名字由来`)
       const look = lineOf(p.text, '样子')
       if (!GENDER.test(look) || !AGE.test(look) || !LOOK.test(look)) fail('CANDIDATE_LOOK', `${who}：“样子：”要有性别、具体年龄和一点外观`)
+      const edu = lineOf(p.text, '学历')
+      p.school = edu.match(SCHOOL)?.[1] || ''
+      if (!p.school || /^(?:某|一所|一家)/.test(p.school) || /某|一所|一家/.test(edu.split(p.school)[0]) || !/本科|硕士|博士|研究生|专科/.test(edu) || size(edu.replace(p.school, '').replace(/本科|硕士|博士|研究生|专科|读的是|专业/g, '')) < 2) fail('CANDIDATE_EDU', `${who}：“学历：”要写真实存在的具体学校名、专业和学位（比如“浙江大学 工商管理 本科”），不写“某财经类本科”`)
       const story = lineOf(p.text, '来路')
       if (size(story) < 35 || !/一次|当时|后来|结果|那年|有回|曾/.test(story) || !action.test(story)) fail('CANDIDATE_STORY', `${who}：“来路：”要两三句具体经历，不是履历标签`)
     }
     const traits = [...p.text.matchAll(/^\s*[-*]\s+\*\*([^*\n]+)\*\*[：:]\s*(.+)$/gm)].map(m => ({ name: m[1], reaction: m[2] }))
     p.traits = traits.map(t => t.name)
-    if (traits.length !== 3 || new Set(p.traits).size !== 3) fail('CANDIDATE_TRAITS', `${who}：须有三条不同的“**名字**：碰到什么，第一反应做什么”，实际 ${traits.length} 条`)
-    for (const t of traits) if (!traitOK(t)) fail('CANDIDATE_TRAITS', `${who}：性格“${t.name}”缺触发场景和具体反应`)
-    p.report = lineOf(p.text, '汇报|开口').match(/[“「"](.+)[”」"]/)?.[1] || ''
-    if (size(p.report) < 15) fail('CANDIDATE_REPORT', `${who}：缺一句带引号的汇报示范（对同一件事）`)
-    else if ([...eventGrams].filter(g => key(p.report).includes(g)).length < 2) fail('CANDIDATE_REPORT', `${who}：汇报说的不是开头那同一件事`)
+    if (traits.length !== 3 || new Set(p.traits).size !== 3) fail('CANDIDATE_TRAITS', `${who}：须有三条不同的“**性情**：碰到什么，第一反应怎样”，实际 ${traits.length} 条`)
+    for (const t of traits) if (size(t.reaction) < 12 || !/[，,；;]/.test(t.reaction)) fail('CANDIDATE_TRAITS', `${who}：性情“${t.name}”缺碰到什么和第一反应`)
+    if (traits.filter(t => PROCESS.test(t.reaction) && !TEMPER.test(t.reaction)).length >= 2) processHeavy++
+    p.report = reportOf(p.text)
+    if (size(p.report) < 20) fail('CANDIDATE_REPORT', `${who}：缺“她会这样说：”加引号的两三句，说同一件事`)
+    else if ([...eventGrams].filter(g => key(p.report).includes(g)).length < 2) fail('CANDIDATE_REPORT', `${who}：说的不是开头那同一件事`)
+    else for (const n of numbers(event.replace(/[（(][^）)]*(?:出处|来源)[^）)]*[）)]/g, ''))) if (!numbers(p.report).includes(n)) { fail('CANDIDATE_POINTS', `${who}：开头那件事里的“${n}”没说到；三位要点（事实、结论、要你定的事）要一样，只换语气`); break }
     p.fit = lineOf(p.text, '适合')
-    if (size(p.fit) < 6 || !/你/.test(p.fit)) fail('CANDIDATE_FIT', `${who}：缺“适合：你……”`)
+    if (size(p.fit) < 6 || !/你/.test(p.fit)) fail('CANDIDATE_FIT', `${who}：缺“适合：你喜欢……”（按喜欢的说话方式写）`)
   }
+  if (processHeavy >= 2) warnings.push('提醒：有两位以上的性情写的多是查、核、列、报这类做事动作。做事规矩三位共用，只写在“不管选谁”那一行；三位要差在性情和语气上。')
   const distinct = (label, values) => { if (new Set(values.map(key)).size !== values.length) fail('CANDIDATE_SAME', `三个人选的${label}有重复；要真的不一样，不能只换名字`) }
   if (people.length === 3) {
-    distinct('名字', people.map(p => p.name)); distinct('头像', people.map(p => p.avatar)); distinct('汇报', people.map(p => p.report)); distinct('“适合”', people.map(p => p.fit))
-    for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++)
-      if (people[a].traits.filter(t => people[b].traits.includes(t)).length >= 2) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位性格大半相同；要在做事风格、说话松紧、管得宽窄上真的不同`)
+    if (!twin) distinct('学校', people.map((p, i) => p.school || `未写学校${i}`));
+    distinct('名字', people.map(p => p.name)); distinct('头像', people.map(p => p.avatar)); distinct('那段话', people.map(p => p.report)); distinct('“适合”', people.map(p => p.fit))
+    for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) {
+      if (people[a].traits.filter(t => people[b].traits.includes(t)).length >= 2) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位性情大半相同；要在说话的温度、亲近、详略、表情这些地方真的不同`)
+      if (people[a].report && people[b].report && overlap(people[a].report, people[b].report) > 0.75) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位那段话措辞几乎一样；要点相同，语气和说法要一听就不同`)
+    }
   }
   if (!/混搭/.test(text) || !/重出|都不像/.test(text) || !/序号|点选|回\s*[123一二三]/.test(text)) fail('CANDIDATE_CHOICE', '末尾要告诉老板怎么选：回序号或点选、可以混搭、都不像就重出')
-  return { ok: errors.length === 0, names: people.map(p => p.name), errors, notes }
+  return { ok: errors.length === 0, names: people.map(p => p.name), errors, warnings, notes }
 }
 
 export function checkAssistant(directory, options = {}) {
@@ -290,6 +310,7 @@ function main(args) {
     const result=checkCandidates(readFileSync(args[1],'utf8'),{kind:args[3]})
     console.log(`${result.ok ? '通过' : '不通过'}：三个人选 ${result.names.join('、') || '（未认出）'}（${result.errors.length} 项问题）`)
     for (const e of result.errors) console.log(`- [${e.code}] ${e.message}`)
+    for (const w of result.warnings) console.log(w)
     for (const n of result.notes) console.log(`说明：${n}`)
     process.exitCode=result.ok ? 0 : 1; return
   }

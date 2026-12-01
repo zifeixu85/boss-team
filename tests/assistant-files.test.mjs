@@ -52,13 +52,15 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
   for (const phrase of ['workbench_capabilities', '工作台放开改页面', 'xhs-accounts', '会用的家伙.md', '能做什么', '再次配', '最近验证', '打开一次']) assert.ok(equip.includes(phrase), phrase)
 })
 
-test('招助理给三个人选：说明里写清一屏七项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
+test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.12\.0"/)
-  assert.match(read('README.md'), /^0\.12\.0：/m)
+  assert.match(skill, /version: "0\.12\.1"/)
+  assert.match(read('README.md'), /^0\.12\.1：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
-  for (const phrase of ['## 3. 三个人选', '每位只写这七项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、来路两三句', '三条性格反应', '同一件事', '适合什么样的你',
-    '做事风格', '说话松紧', '管得宽窄', '只换名字', '混搭', '重出', '点选', '回一个序号', '**他没挑定之前不建档**', '他挑定（回序号，或混搭后点头），就是同意',
+  for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
+    '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
+    '写真实存在的大学', '985、211', '这所学校确实有这个专业', '不写成真实校友', '不是流程规矩', '要二号的语气，名字用一号的',
+    '语气写进档案、能随时调', '只改“我怎么说话”这一处', '做事规矩照岗位写', '只换名字', '混搭', '重出', '点选', '回一个序号', '**他没挑定之前不建档**', '他挑定（回序号，或混搭后点头），就是同意',
     '另外两位候选', '## 4. 写全套档案：只按选中的那位展开', '把这个人摆给老板看', '原句', '哪里不像，直接告诉我改', '--candidates', '--preview', '--list-samples'])
     assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
   const screens = [recruit.split('**一屏的样子**')[1].split('- 这一屏先存')[0], recruit.split('2. **把这个人摆给老板看**')[1].split('3. **他说哪里不像**')[0]]
@@ -68,8 +70,11 @@ test('招助理给三个人选：说明里写清一屏七项、怎么选、选�
     assert.ok(text.includes('三个人选'), `${file}: 三个人选`)
     assert.ok(/选定前不写档案|他选定后才写全套档案|他选定后写全套档案/.test(text), `${file}: 选定后才写`)
   }
+  assert.match(read('references/角色文件写法.md'), /### “我怎么说话”：语气是老板挑的，随时能调/)
+  for (const file of ['references/建助理.md', 'references/总助.md', 'references/内容助理.md', 'references/合伙人.md', 'references/分身.md'])
+    assert.doesNotMatch(read(file), /做事风格：先办完再报|说话松紧：|管得宽窄：|只报三样|先拢人|二号的性格/, `${file}: 三位不该再按做事规则拉开`)
   const twin = read('references/分身.md')
-  for (const phrase of ['三种“像你的方式”', '--kind 分身', '挑定前不写任何档案', '哪里不像，直接告诉我改']) assert.ok(twin.includes(phrase), `分身: ${phrase}`)
+  for (const phrase of ['三种“像你的方式”', '--kind 分身', '挑定前不写任何档案', '哪里不像，直接告诉我改', '凭什么反对你，三种完全一样', '不管选哪种，做事的规矩都一样']) assert.ok(twin.includes(phrase), `分身: ${phrase}`)
   for (const phrase of ['另外两位候选', '## 建完给老板看这个人', '摘原句']) assert.ok(writing.includes(phrase), `角色文件写法: ${phrase}`)
   assert.doesNotMatch(writing, /建好以后怎么跟用户确认/)
   for (const phrase of ['--candidates', '--kind 分身', '建完', '原话']) assert.ok(check.includes(phrase), `检查助理: ${phrase}`)
