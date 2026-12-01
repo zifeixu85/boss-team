@@ -70,7 +70,8 @@ export function parseCandidates(text) {
     const h = line.match(/^#{2,4}\s*([1-3一二三])\s*(?:[.、]|号)\s*(.+)$/)
     if (h) {
       const m = h[2].trim().match(AVATAR)
-      current = { avatar: m?.[1] || '', name: (m?.[2] || h[2]).trim().split(/[\s（(｜|]/)[0], text: '' }
+      const rest = (m?.[2] || h[2]).trim()
+      current = { avatar: m?.[1] || '', name: rest.split(/[\s（(｜|]/)[0], label: rest.split(/[｜|]/)[1]?.trim() || '', text: '' }
       people.push(current)
     } else if (current) current.text += `${line}\n`
   }
@@ -91,11 +92,21 @@ export function loadSchools(file = join(repository, 'references/院校与专业.
   for (const m of readFileSync(file, 'utf8').matchAll(/^\|\s*([^|\n]+?(?:大学|学院))\s*\|\s*[^|\n]+\|\s*([^|\n]+?)\s*\|/gm)) rows.set(key(m[1]), m[2])
   return rows
 }
-const reportOf = (s) => s.match(/^\s*(?:[-*]\s*)?(?:她会这样说|他会这样说|它会这样说|这样跟你说|汇报|开口)[：:]\s*[“「"]([\s\S]+?)[”」"]\s*$/m)?.[1]?.trim() || ''
+const reportOf = (s) => s.match(/^\s*(?:>\s*)?(?:[-*]\s*)?(?:她会这样说|他会这样说|它会这样说|这样跟你说|汇报|开口)[：:]\s*[“「"]([\s\S]+?)[”」"]\s*$/m)?.[1]?.trim() || ''
 const numbers = (s) => [...s.normalize('NFKC').matchAll(/\d+/g)].map(m => m[0])
 function overlap(a, b) {
   const x = bigrams(a), y = bigrams(b)
   return [...x].filter(g => y.has(g)).length / Math.max(1, Math.min(x.size, y.size))
+}
+const INTERNAL = /草案|派单入口|接单对话|待核实|派单分工/
+const EMOJI = /\p{Extended_Pictographic}/u
+export function toneOf(report) {
+  const t = report.replace(/^\s*>\s?/gm, '')
+  return {
+    length: size(t),
+    warm: EMOJI.test(t) || (t.match(/[啦呀哦哈呢嘛～~]|！|!/g) || []).length >= 2,
+    detail: /[一二三四五]\s*[，,、是：:]|分[两三四五]点|[①②③]|^\s*(?:[-*]|\d+[.、])\s/m.test(t) || /先.*再.*(?:最后|然后)/.test(t),
+  }
 }
 export function checkCandidates(text, options = {}) {
   const errors = [], warnings = [], fail = (code, message) => errors.push({ code, message })
@@ -117,13 +128,15 @@ export function checkCandidates(text, options = {}) {
     if (!p.avatar) fail('CANDIDATE_AVATAR', `${who}：小标题缺头像`)
     if (samples.some(s => s.names.some(n => key(n) === key(p.name)))) fail('CANDIDATE_SAMPLE', `${who}：名字与仓库样例重合`)
     if (p.avatar && samples.some(s => key(s.avatar) === key(p.avatar))) fail('CANDIDATE_SAMPLE_AVATAR', `${who}：头像与仓库样例重合`)
+    if (!twin && size(p.label) < 2) fail('CANDIDATE_LABEL', `${who}：标题行名字后面缺一句语气标签（“｜三句话说完”这种）`)
+    else if (/催|步骤|跟进|派|核|查|盯|推进|流程|负责/.test(p.label)) fail('CANDIDATE_LABEL', `${who}：语气标签“${p.label}”写的是做事方式；只写说话方式（三句话说完、热乎带表情、分点讲细）`)
     if (twin) {
       if (size(lineOf(p.text, '它是谁')) < 8) fail('CANDIDATE_TWIN', `${who}：缺“它是谁：”这一种像你的方式（和你是什么关系、用什么口气跟你说话）`)
     } else {
       if (size(lineOf(p.text, '名字由来')) < 6) fail('CANDIDATE_ORIGIN', `${who}：缺名字由来`)
-      const look = lineOf(p.text, '样子')
+      const look = lineOf(p.text, '样子(?:和学历)?')
       if (!GENDER.test(look) || !AGE.test(look) || !LOOK.test(look)) fail('CANDIDATE_LOOK', `${who}：“样子：”要有性别、具体年龄和一点外观`)
-      const edu = lineOf(p.text, '学历')
+      const edu = lineOf(p.text, '学历') || look
       p.school = edu.match(SCHOOL)?.[1] || ''
       if (!p.school || /^(?:某|一所|一家)/.test(p.school) || /某|一所|一家/.test(edu.split(p.school)[0]) || !/本科|硕士|博士|研究生|专科/.test(edu) || size(edu.replace(p.school, '').replace(/本科|硕士|博士|研究生|专科|读的是|专业/g, '')) < 2) fail('CANDIDATE_EDU', `${who}：“学历：”要写真实存在的具体学校名、专业和学位（比如“浙江大学 工商管理 本科”），不写“某财经类本科”`)
       p.major = (edu.split(p.school)[1] || '').replace(/^[\s，,]+/, '').match(/^([^\s，,。；;（(]+)/)?.[1]?.replace(/专业$/, '') || ''
@@ -161,6 +174,13 @@ export function checkCandidates(text, options = {}) {
       if (people[a].traits.filter(t => people[b].traits.includes(t)).length >= 2) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位性情大半相同；要在说话的温度、亲近、详略、表情这些地方真的不同`)
       if (people[a].report && people[b].report && overlap(people[a].report, people[b].report) > 0.75) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位那段话措辞几乎一样；要点相同，语气和说法要一听就不同`)
     }
+  }
+  if (/路由表|分工就这样|派单/.test(text)) fail('CANDIDATE_ROUTE', '挑人这一屏只挑人：分工表放到上岗那一屏最后再确认')
+  if (INTERNAL.test(text)) fail('PLAIN_WORDS', '对老板不说“草案”“派单入口”“接单对话待核实”这类内部话，换成大白话')
+  if (people.length === 3 && people.every(p => p.report)) {
+    const tones = people.map(p => toneOf(p.report)), lens = tones.map(t => t.length)
+    const shortOne = tones.some(t => !t.warm && !t.detail && t.length <= 0.7 * Math.max(...lens))
+    if (!shortOne || !tones.some(t => t.warm) || !tones.some(t => t.detail)) fail('CANDIDATE_TONE', `三段话的语气没拉开：要有一位明显短（无表情、无分点，长度不到最长的七成）${shortOne ? '✓' : '✗'}、一位明显热（表情或语气词）${tones.some(t => t.warm) ? '✓' : '✗'}、一位明显细（分点或按顺序讲）${tones.some(t => t.detail) ? '✓' : '✗'}`)
   }
   if (!/混搭/.test(text) || !/重出|都不像/.test(text) || !/序号|点选|回\s*[123一二三]/.test(text)) fail('CANDIDATE_CHOICE', '末尾要告诉老板怎么选：回序号或点选、可以混搭、都不像就重出')
   return { ok: errors.length === 0, names: people.map(p => p.name), errors, warnings, notes }
@@ -309,6 +329,13 @@ export function checkAssistant(directory, options = {}) {
       else verbatim(label, text)
     }
     if (!/\]\([^)]+\)|\[\[[^\]]+\]\]/.test(preview) || !/哪里不像/.test(preview)) fail('PREVIEW_LINK', '给老板看的那一屏：末尾要给能点开的档案位置，并说“哪里不像，直接告诉我改”')
+    const edu = lineOf(preview, '学历')
+    if (size(edu) < 6) fail('PREVIEW_PERSONA', '给老板看的那一屏：缺“学历：”这一行')
+    else verbatim('学历', edu)
+    if (!/置顶|Pin/.test(preview)) fail('PREVIEW_NEXT', '给老板看的那一屏：要说已经置顶，或教他右键这个对话选“置顶”，以后找她就点这一条')
+    if (!/试一句|试试/.test(preview)) fail('PREVIEW_NEXT', '给老板看的那一屏：要给一句能马上试她的话')
+    if (!/下一步/.test(preview) || !/工作台/.test(preview) || !/招一个|招一位/.test(preview)) fail('PREVIEW_NEXT', '给老板看的那一屏：要说下一步可以说什么（搭工作台或让她用上工作台、再招一个助理）')
+    if (INTERNAL.test(preview)) fail('PLAIN_WORDS', '给老板看的那一屏：不说“草案”“派单入口”“接单对话待核实”这类内部话')
   } else notes.push('未提供 --preview：本次没有核对给老板看的那一屏，不能据此进入过目或上岗。')
   return { ok: errors.length===0, name, errors, notes }
 }

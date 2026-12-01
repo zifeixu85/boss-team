@@ -54,8 +54,8 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.12\.2"/)
-  assert.match(read('README.md'), /^0\.12\.2：/m)
+  assert.match(skill, /version: "0\.12\.3"/)
+  assert.match(read('README.md'), /^0\.12\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
     '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
@@ -108,4 +108,22 @@ test('院校与专业表：二十所左右知名高校，每所有校训或“�
   assert.match(rows.find(r => r[1] === '北京大学')[3], /无正式校训/)
   for (const major of ['心理学', '哲学', '社会学', '经济学', '汉语言文学', '法学']) assert.match(doc, new RegExp(`^\\| ${major}`, 'm'))
   assert.ok(doc.includes('校训不许凭记忆写') && doc.includes('不编真实导师'))
+})
+
+test('第四轮实测：已有总助先问换还是留、定岗必须讲大管家和升级、人选分行拉开语气、挑人不带分工、上岗屏给置顶试一句下一步、选定后少等', () => {
+  const chief = read('references/总助.md'), recruit = read('references/建助理.md')
+  for (const phrase of ['已经有一位总助', '不编解释', '你已经有一位总助〈名字〉', '换一位新的', '已离任/', '留着她', '旧库升级', '不删']) assert.ok(chief.includes(phrase), `总助已有: ${phrase}`)
+  const step1 = chief.split('## 1. 定岗')[1].split('## 2. 摸行情')[0]
+  for (const phrase of ['必须说到', '**AI 大管家**', '**升级**', '不用“她”“他”']) assert.ok(step1.includes(phrase), `定岗: ${phrase}`)
+  assert.doesNotMatch(step1.split('```text')[1].split('```')[0], /她|他/)
+  for (const phrase of ['**置顶**', '右键这个对话，选‘置顶’', 'Pin']) assert.ok(chief.includes(phrase), `总助置顶: ${phrase}`)
+  assert.match(chief, /\*\*不夹带分工表\*\*/)
+  assert.doesNotMatch(chief, /路由表没意见，回序号时/)
+  for (const phrase of ['**每位分行写，不许挤成一段**', '｜〈语气标签', '> 她会这样说', '明显**短**', '明显**热**', '明显**细**', '只写说话方式', '**这一屏只挑人**',
+    '**别让老板久等**', '三分钟内', '预计多久', '只补它列出的那几项', '次要文件放到上岗那一屏之后', '如实说还有哪几样在后面补',
+    '置顶：', '试一句：', '下一步可以说：', '学历：〈IDENTITY', '我先这样分事', '分工就这样', '**常驻对话和置顶**'])
+    assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
+  const shown = recruit.split('2. **把这个人摆给老板看**')[1].split('3. **他说哪里不像**')[0].split('```text')[1].split('```')[0]
+  assert.doesNotMatch(shown, /草案|派单|入口|待核实/)
+  assert.match(read('SKILL.md'), /草案.*入口.*登记.*派单|不说“草案”/)
 })

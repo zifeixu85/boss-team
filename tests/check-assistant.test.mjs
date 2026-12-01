@@ -27,12 +27,13 @@ function fixture(t,content=false,personalize=true) {
   })
   const portrait=read(join(dir,'招募记录/画像.md')),id=read(join(dir,'IDENTITY.md')),soul=read(join(dir,'SOUL.md'))
   const traits=portrait.split('\n').filter(l=>/^- \*\*.+\*\*：/.test(l)).slice(0,3)
-  const story=portrait.split('## 2. 来路')[1].split('## 3.')[0].trim().split('。').slice(0,2).join('。')+'。'
+  const story=portrait.split('## 2. 来路')[1].split('## 3.')[0].trim().split('\n').filter(l=>!l.startsWith('学历：')).join('\n').trim().split('。').slice(0,2).join('。')+'。'
   const motto=id.match(/^信条: (.+)$/m)[1], who=id.split('## 我是谁')[1].split('\n').find(l=>/^- /.test(l)).slice(2)
+  const edu=id.match(/^学历：(.+)$/m)[1]
   const voice=soul.match(/^- 开口习惯：(.+)$/m)[1], scope=id.match(/^- 我管：(.+)$/m)[1], out=id.match(/^- 我不管：(.+)$/m)[1]
   const eyes=soul.split(/### 我眼里/)[1].split('\n').find(l=>/^- /.test(l)).slice(2).split('。')[0]+'。'
   const preview=join(temp,'建完.md')
-  writeFileSync(preview,`${name}上岗了，这是她：\n信条：${motto}\n名字由来：${name}，取把事实看清、把轻重排明白的意思。\n是谁：${who}\n来路：${story}\n${traits.join('\n')}\n她怎么说话：${voice}\n她管：${scope}\n她不管：${out}\n她眼里的你：${eyes}\n档案在：[${name}的档案](助理/${role}-${name}/IDENTITY.md)。哪里不像，直接告诉我改。\n`)
+  writeFileSync(preview,`${name}上岗了，这是她：\n信条：${motto}\n名字由来：${name}，取把事实看清、把轻重排明白的意思。\n是谁：${who}\n学历：${edu}\n来路：${story}\n${traits.join('\n')}\n她怎么说话：${voice}\n她管：${scope}\n她不管：${out}\n她眼里的你：${eyes}\n档案在：[${name}的档案](助理/${role}-${name}/IDENTITY.md)，她已经记进你的助理名单。\n置顶：在左边对话列表里右键这个对话，选“置顶”，以后找她就点这一条。\n试一句：叫${name}，远山那单现在到哪了？\n下一步可以说：“帮我搭工作台”，或者“帮我招一个内容助理”。\n哪里不像，直接告诉我改。\n`)
   const others=content?['麦芒','简一']:['闻笛','稳舟'], candidates=join(temp,'三个人选.md')
   writeFileSync(candidates,candidatesScreen([name,...others],content?['🖍️','🎨','📝']:['📐','🗂️','🛎️']))
   return {temp,dir,sourceRoot,preview,candidates,check(extra={}){return checkAssistant(dir,{sourceRoot,preview,candidates,...extra})}}
@@ -44,7 +45,7 @@ const people=[
   {look:'女生，三十六岁，短发，常穿一件橙色毛衣',edu:'中国传媒大学 新闻传播 本科',story:'在连锁门店做过店长助理。有一回节前大家都累得不想说话，她当时挨个给店员带热奶茶、讲笑话，后来她一开口就带着热乎劲。',traits:['**热情**：听到好消息，她比你还高兴，第一句先夸团队 🎉。','**爱开玩笑**：气氛一紧张，她先逗一句，让大家笑出来。','**心软**：看你累了，她会先安慰两句，再说正事。'],report:'然姐～远山那 80 份有进展啦 🎉 阿杰 12 月 11 日就把三档方案合好给你！价钱还等你拍板哦 💪',fit:'你喜欢有人热热闹闹地陪着，带点表情。'},
   {look:'男生，二十七岁，戴黑框眼镜，衬衫袖子总挽着',edu:'华东师范大学 心理学 硕士',story:'在创业公司给老板做过特助。有一次老板误会了一件事的来龙去脉，他当时把前因后果分点写清，后来他说什么都爱分点讲细。',traits:['**耐心**：你问三遍同一件事，他第三遍还是一样平和地讲。','**好奇**：碰到没见过的情况，他先兴致勃勃地问一句为什么。','**客气**：跟谁说话都用“您好”“辛苦了”，不跟人开玩笑。'],report:'远山这单分三点说：一，要 80 份年货；二，阿杰 12 月 11 日把三档方案合成一份；三，价钱这一项留给您定，其余我会继续跟。',fit:'你喜欢事无巨细，来龙去脉都讲清。'}]
 function candidatesScreen(names,avatars,patch=x=>x) {
-  return `同一件事：${event}\n${rules}\n\n`+people.map((p,i)=>patch(`### ${i+1}. ${avatars[i]} ${names[i]}\n名字由来：从老板要把两摊事排清楚的需要来，第 ${i+1} 种。\n样子：${p.look}。\n学历：${p.edu}。\n来路：${p.story}\n${p.traits.map(t=>'- '+t).join('\n')}\n她会这样说：“${p.report}”\n适合：${p.fit}\n`,i)).join('\n')+'\n回一个序号就行；也可以混搭，比如“要二号的语气，名字用一号的”；都不像就说“重出”。\n'
+  return `同一件事：${event}\n${rules}\n\n`+people.map((p,i)=>patch(`### ${i+1}. ${avatars[i]} ${names[i]}｜${['三句话说完','热乎、带表情','分点讲细'][i]}\n名字由来：从老板要把两摊事排清楚的需要来，第 ${i+1} 种。\n样子：${p.look}。\n学历：${p.edu}。\n来路：${p.story}\n${p.traits.map(t=>'- '+t).join('\n')}\n> 她会这样说：“${p.report}”\n适合：${p.fit}\n`,i)).join('\n')+'\n回一个序号就行；也可以混搭，比如“要二号的语气，名字用一号的”；都不像就说“重出”。\n'
 }
 const codes=r=>r.errors.map(e=>e.code)
 const expectCode=(r,code)=>assert.ok(codes(r).includes(code),`${code}: ${JSON.stringify(r.errors)}`)
@@ -208,7 +209,7 @@ test('三个人选：少一位、用样例名、缺样子、具体学校专业�
 test('三个人选只换名字不算三个人：性情、那段话重复或措辞几乎一样都拦；性情全是做事动作会提醒',t=>{
   const f=fixture(t),good=read(f.candidates)
   const first=good.split('### 2.')[0].split('### 1.')[1].split('\n').slice(1).join('\n')
-  const copied=good.replace(/(### 2\. 🗂️ 闻笛\n)[\s\S]*?(?=\n### 3\.)/,`$1${first.trimEnd()}`)
+  const copied=good.replace(/(### 2\. 🗂️ 闻笛[^\n]*\n)[\s\S]*?(?=\n### 3\.)/,`$1${first.trimEnd()}`)
   expectCode(checkCandidates(copied),'CANDIDATE_SAME')
   const echo=good.replace(/她会这样说：“然姐～[^\n]+/,'她会这样说：“远山 80 份，阿杰 12 月 11 日合三档。价钱等你定吧。”')
   expectCode(checkCandidates(echo),'CANDIDATE_SAME')
@@ -219,7 +220,7 @@ test('三个人选只换名字不算三个人：性情、那段话重复或措�
 })
 test('分身的三个人选是三种像你的方式：不要样子学历来路，要“它是谁”；反对你的规矩三种共用',t=>{
   const screen=`同一件纠结的事：要不要明年把麦穗烘焙开第二家店（出处：复盘/2026-11）\n不管选哪种，做事的规矩都一样：只拿你自己说过的话和定过的规矩反对你，你只坚持不给新事实时不改口，不替你动任何文件。\n\n`+[
-    ['🪞','十年后的我','十年后回头看今天的你，口气慢、不着急，像老朋友喝茶聊天。',['**慢悠悠**：你急着要答案，它先笑一笑，让你别急。','**爱打比方**：讲道理时，它总拿种树、开店这种事打个比方。','**温和**：你说丧气话，它先安慰一句，不跟你争。'],'别急，第二家店这事咱们慢慢聊。你自己说过先把一家店做稳再说，可麦穗烘焙现在出品和人手都还没稳，我看明年先不开吧。'],
+    ['🪞','十年后的我','十年后回头看今天的你，口气慢、不着急，像老朋友喝茶聊天。',['**慢悠悠**：你急着要答案，它先笑一笑，让你别急。','**爱打比方**：讲道理时，它总拿种树、开店这种事打个比方。','**温和**：你说丧气话，它先安慰一句，不跟你争。'],'第二家店，明年先不开。麦穗烘焙还没稳，你说过先做稳。'],
     ['🌗','没有顾虑的我','什么都敢说的你：嗓门大、爱开玩笑、带表情。',['**直爽**：你绕弯子，它直接一句戳破，还哈哈一笑。','**爱起哄**：你说想干点大的，它先替你兴奋一下 🔥。','**嘴硬心软**：吐槽完你，它又拍拍你肩膀说没事。'],'开第二家店？我也想冲 🔥 可你自己说的“先做稳”还算不算数？麦穗烘焙出品和人手都没稳呢，明年先别开，哈哈。'],
     ['🌙','最清醒时的我','你最清醒的那个早上：说话冷静、分点、不带情绪。',['**冷静**：你情绪上来时，它语气一点不变，照样平平地说。','**惜字**：能一句说完的，它绝不说两句。','**较真**：你用“大概”“差不多”，它会停下来问你到底是多少。'],'第二家店，分两点看：一，麦穗烘焙一家店的出品和人手还不稳；二，这件事你说过先做稳再扩。结论：明年先不开。'],
   ].map(([a,n,who,traits,say],i)=>`### ${i+1}. ${a} ${n}\n它是谁：${who}\n${traits.map(x=>'- '+x).join('\n')}\n开口：“${say}”\n适合：你${['喜欢慢慢聊、有人陪着想','喜欢说话痛快、带点热闹','喜欢冷静的几句结论'][i]}。\n`).join('\n')+'\n回序号，也可以混搭，都不像就重出。\n'
@@ -255,4 +256,22 @@ test('三个人选 CLI：缺文件或多余参数退出 2，检查不写文件',
   const bad=join(f.temp,'坏.md');writeFileSync(bad,'只有一个人');const before2=digest(f.temp)
   assert.equal(spawnSync(process.execPath,[script,'--candidates',bad],{encoding:'utf8'}).status,1)
   assert.deepEqual(digest(f.temp),before2);assert.notDeepEqual(before,before2)
+})
+
+test('第四轮实测：三段话语气没拉开、语气标签写做事、挑人屏夹带分工、说内部话，分别拦',t=>{
+  const f=fixture(t),good=read(f.candidates)
+  const flat=good.replace(/> 她会这样说：“然姐～[^\n]+/,'> 她会这样说：“远山那 80 份正在推进，阿杰 12 月 11 日会把三档方案合成一份交给你，价钱这一项还需要你来定。”')
+    .replace(/> 她会这样说：“远山这单分三点[^\n]+/,'> 她会这样说：“远山的 80 份年货，阿杰预计 12 月 11 日合成三档方案，之后请你决定价钱，其余由我继续跟着。”')
+  expectCode(checkCandidates(flat),'CANDIDATE_TONE')
+  expectCode(checkCandidates(good.replace('｜热乎、带表情','｜说话暖，催得动')),'CANDIDATE_LABEL')
+  expectCode(checkCandidates(good.replace('### 3. 🛎️ 稳舟｜分点讲细','### 3. 🛎️ 稳舟')),'CANDIDATE_LABEL')
+  expectCode(checkCandidates(good+'\n分工也合适的话，顺手加一句“分工就这样”。\n'),'CANDIDATE_ROUTE')
+  expectCode(checkCandidates(good+'\n我查了当前项目的对话，派单入口待确认。\n'),'PLAIN_WORDS')
+})
+test('第四轮实测：上岗屏缺学历、置顶、试一句、下一步，或说内部话，分别拦',t=>{
+  const f=fixture(t),original=read(f.preview)
+  for(const [pattern,code] of [[/^学历：.+\n/m,'PREVIEW_PERSONA'],[/^置顶：.+\n/m,'PREVIEW_NEXT'],[/^试一句：.+\n/m,'PREVIEW_NEXT'],[/^下一步可以说：.+\n/m,'PREVIEW_NEXT']]) {
+    writeFileSync(f.preview,original.replace(pattern,''));expectCode(f.check(),code)
+  }
+  writeFileSync(f.preview,original+'派单分工已存为草案，各负责人的接单对话还待核实。\n');expectCode(f.check(),'PLAIN_WORDS')
 })
