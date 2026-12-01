@@ -28,6 +28,11 @@ function sections(s, level = 2) {
 const section = (s, pattern, level = 2) => sections(s, level).find(x => pattern.test(x.title))?.text || ''
 const catchphrases = (s) => [...s.matchAll(/(?:常说|常问|常挂在嘴边(?:的话)?|口头(?:禅|话))\s*[：:]?\s*[“「"]([^”」"\n]+)[”」"]/g)].map(m => m[1])
 const traitRows = (s) => [...s.matchAll(/^\s*(?:[-*]|\d+[.、])\s+(?:\*\*([^*\n]+)\*\*|([^：:\n]{2,12}))[：:]\s*(.+)$/gm)].map(m => ({ name: m[1] || m[2], reaction: m[3] }))
+const GENDER = /男生|女生|男性|女性|男人|女人|非二元/
+const AGE = /[\d一二三四五六七八九十两零〇百]+\s*岁/
+const LOOK = /短发|长发|卷发|寸头|头发|马尾|眼镜|衬衫|外套|衣|裙|打扮|穿着|戴着|笑眼|眉|帆布包|身高|面容/
+const PLACEHOLDER = /[〈<][^>〉\n]+[〉>]/
+const lineOf = (s, label) => s.match(new RegExp(`^\\s*(?:[-*]\\s*)?(?:${label})[：:]\\s*(.+)$`, 'm'))?.[1]?.trim() || ''
 const action = /讲|说|报|给|查|核|找|拆|写|记|列|问|读|看|打开|保留|交|标|改|分|排|比较|比对|收|补|整理|联系|确认|归|不把|不靠|不编|不只/
 function traitOK(t) {
   return size(t.name) >= 2 && size(t.reaction) >= 16 && /[，,；;]/.test(t.reaction) && action.test(t.reaction)
@@ -54,6 +59,74 @@ export function listSamples(samplesRoot = join(repository, 'assistants')) {
 function inside(root, path) {
   const rel = relative(root, path)
   return rel !== '..' && !rel.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`) && !isAbsolute(rel)
+}
+
+// 三个人选那一屏：每位一个“### 1. 〈头像〉〈名字〉”小标题，下面几行固定标签。
+const AVATAR = /^((?:\p{Extended_Pictographic}|️|‍|\p{Emoji_Modifier})+)\s*(.+)$/u
+export function parseCandidates(text) {
+  const lines = text.replace(/\r/g, '').split('\n'), people = []
+  let current
+  for (const line of lines) {
+    const h = line.match(/^#{2,4}\s*([1-3一二三])\s*(?:[.、]|号)\s*(.+)$/)
+    if (h) {
+      const m = h[2].trim().match(AVATAR)
+      current = { avatar: m?.[1] || '', name: (m?.[2] || h[2]).trim().split(/[\s（(｜|]/)[0], text: '' }
+      people.push(current)
+    } else if (current) current.text += `${line}\n`
+  }
+  return people
+}
+function bigrams(s) {
+  const k = [...key(s)], out = new Set()
+  for (let i = 0; i + 1 < k.length; i++) out.add(k[i] + k[i + 1])
+  return out
+}
+export function checkCandidates(text, options = {}) {
+  const errors = [], fail = (code, message) => errors.push({ code, message })
+  const notes = ['通过只表示三个人选这一屏结构齐全、彼此有差别；三个人是否真的不一样、是否只用了老板资料里的事，仍要逐条读。']
+  const twin = options.kind === '分身'
+  let samples = []
+  try { samples = listSamples(options.samplesRoot) } catch (e) { fail('SAMPLES', e.message) }
+  if (PLACEHOLDER.test(text)) fail('CANDIDATE_PLACEHOLDER', '三个人选这一屏仍有未填的占位')
+  const event = lineOf(text, '同一件(?:事|纠结的事)')
+  if (size(event) < 8) fail('CANDIDATE_EVENT', '开头缺“同一件事：老板资料里的一件真事（带出处）”，三个人要对同一件事各说一句')
+  const people = parseCandidates(text)
+  if (people.length !== 3) fail('CANDIDATE_COUNT', `须正好三个人选（“### 1. 头像名字”），实际 ${people.length} 个`)
+  const eventGrams = bigrams(event)
+  for (const [i, p] of people.entries()) {
+    const who = `第 ${i + 1} 位“${p.name}”`
+    if (!p.avatar) fail('CANDIDATE_AVATAR', `${who}：小标题缺头像`)
+    if (samples.some(s => s.names.some(n => key(n) === key(p.name)))) fail('CANDIDATE_SAMPLE', `${who}：名字与仓库样例重合`)
+    if (p.avatar && samples.some(s => key(s.avatar) === key(p.avatar))) fail('CANDIDATE_SAMPLE_AVATAR', `${who}：头像与仓库样例重合`)
+    if (twin) {
+      if (size(lineOf(p.text, '它是谁')) < 8) fail('CANDIDATE_TWIN', `${who}：缺“它是谁：”这一种像你的方式（和你是什么关系）`)
+      const why = lineOf(p.text, '凭什么反对你')
+      if (size(why) < 8 || !/出处|来源|原话|\[\[|《|“/.test(why)) fail('CANDIDATE_TWIN', `${who}：缺“凭什么反对你：”及你自己说过的话或出处`)
+    } else {
+      if (size(lineOf(p.text, '名字由来')) < 6) fail('CANDIDATE_ORIGIN', `${who}：缺名字由来`)
+      const look = lineOf(p.text, '样子')
+      if (!GENDER.test(look) || !AGE.test(look) || !LOOK.test(look)) fail('CANDIDATE_LOOK', `${who}：“样子：”要有性别、具体年龄和一点外观`)
+      const story = lineOf(p.text, '来路')
+      if (size(story) < 35 || !/一次|当时|后来|结果|那年|有回|曾/.test(story) || !action.test(story)) fail('CANDIDATE_STORY', `${who}：“来路：”要两三句具体经历，不是履历标签`)
+    }
+    const traits = [...p.text.matchAll(/^\s*[-*]\s+\*\*([^*\n]+)\*\*[：:]\s*(.+)$/gm)].map(m => ({ name: m[1], reaction: m[2] }))
+    p.traits = traits.map(t => t.name)
+    if (traits.length !== 3 || new Set(p.traits).size !== 3) fail('CANDIDATE_TRAITS', `${who}：须有三条不同的“**名字**：碰到什么，第一反应做什么”，实际 ${traits.length} 条`)
+    for (const t of traits) if (!traitOK(t)) fail('CANDIDATE_TRAITS', `${who}：性格“${t.name}”缺触发场景和具体反应`)
+    p.report = lineOf(p.text, '汇报|开口').match(/[“「"](.+)[”」"]/)?.[1] || ''
+    if (size(p.report) < 15) fail('CANDIDATE_REPORT', `${who}：缺一句带引号的汇报示范（对同一件事）`)
+    else if ([...eventGrams].filter(g => key(p.report).includes(g)).length < 2) fail('CANDIDATE_REPORT', `${who}：汇报说的不是开头那同一件事`)
+    p.fit = lineOf(p.text, '适合')
+    if (size(p.fit) < 6 || !/你/.test(p.fit)) fail('CANDIDATE_FIT', `${who}：缺“适合：你……”`)
+  }
+  const distinct = (label, values) => { if (new Set(values.map(key)).size !== values.length) fail('CANDIDATE_SAME', `三个人选的${label}有重复；要真的不一样，不能只换名字`) }
+  if (people.length === 3) {
+    distinct('名字', people.map(p => p.name)); distinct('头像', people.map(p => p.avatar)); distinct('汇报', people.map(p => p.report)); distinct('“适合”', people.map(p => p.fit))
+    for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++)
+      if (people[a].traits.filter(t => people[b].traits.includes(t)).length >= 2) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位性格大半相同；要在做事风格、说话松紧、管得宽窄上真的不同`)
+  }
+  if (!/混搭/.test(text) || !/重出|都不像/.test(text) || !/序号|点选|回\s*[123一二三]/.test(text)) fail('CANDIDATE_CHOICE', '末尾要告诉老板怎么选：回序号或点选、可以混搭、都不像就重出')
+  return { ok: errors.length === 0, names: people.map(p => p.name), errors, notes }
 }
 
 export function checkAssistant(directory, options = {}) {
@@ -87,10 +160,24 @@ export function checkAssistant(directory, options = {}) {
   if (blocks.length !== 9) fail('PORTRAIT_NINE', `画像应为九个二级章节，实际 ${blocks.length} 个`)
   const portraitMotto = portrait.match(/^>\s*\*\*信条[：:]\s*(.+?)\*\*\s*$/m)?.[1] || ''
   if (!portraitMotto || key(portraitMotto) !== key(motto)) fail('PORTRAIT_MOTTO', '画像须有“> **信条：……**”，并与 IDENTITY 信条一致')
+  const othersLine = portrait.match(/^>?\s*另外两位候选[：:]\s*(.+)$/m)?.[1] || ''
+  const others = [...othersLine.matchAll(/(?:(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+\s*)?([^\s；;，,、（(：:]+)\s*[（(]([^）)]+)[）)]/gu)].map(m => ({ name: m[1], note: m[2] }))
+  if (others.length !== 2 || others.some(o => !/没选/.test(o.note) || size(o.note) < 10)) fail('OTHER_CANDIDATES', '画像开头须留一行“另外两位候选：名字（是谁；没选：为什么）；名字（……）”')
+  for (const o of others) {
+    if (key(o.name) === key(name)) fail('OTHER_CANDIDATES', `另外两位候选里不能再写选中的“${name}”`)
+    if (samples.some(s => s.names.some(n => key(n) === key(o.name)))) fail('CANDIDATE_SAMPLE', `候选“${o.name}”与仓库样例重合`)
+  }
+  if (options.candidates) {
+    let shown = []
+    try { shown = parseCandidates(readFileSync(options.candidates, 'utf8')).map(p => p.name) } catch (e) { fail('CANDIDATES_FILE', `三个人选那一屏无法读取：${e.code || e.message}`) }
+    if (shown.length && !shown.some(n => key(n) === key(name))) fail('CANDIDATES_PICK', `档案名字“${name}”不在老板看过的三个人选里；混搭也要用其中一位的名字，否则重出一屏`)
+    const rest = shown.filter(n => key(n) !== key(name)).map(key).sort()
+    if (shown.length && JSON.stringify(rest) !== JSON.stringify(others.map(o => key(o.name)).sort())) fail('CANDIDATES_PICK', '“另外两位候选”要和三个人选那一屏里没选中的两位对上')
+  }
   for (const [label,s] of [['画像“这个人”',person],['IDENTITY“我是谁”',who]]) {
     const intro = s.split(/^\s*(?:[-*]|\d+[.、])\s+\*\*/m)[0]
-    if (!/男生|女生|男性|女性|男人|女人|非二元/.test(intro) || !/[\d一二三四五六七八九十两零〇百]+\s*岁/.test(intro)) fail('PERSON_AGE', `${label}：缺性别或具体年龄`)
-    if (!/短发|长发|卷发|寸头|头发|马尾|眼镜|衬衫|外套|衣|裙|打扮|穿着|戴着|笑眼|眉|帆布包|身高|面容/.test(intro)) fail('PERSON_LOOK', `${label}：缺一点外观或打扮`)
+    if (!GENDER.test(intro) || !AGE.test(intro)) fail('PERSON_AGE', `${label}：缺性别或具体年龄`)
+    if (!LOOK.test(intro)) fail('PERSON_LOOK', `${label}：缺一点外观或打扮`)
     if (!catchphrases(s).length) fail('PERSON_PHRASE', `${label}：缺带引号的一句口头话（常说/常问/口头禅）`)
   }
   const traits = traitRows(person)
@@ -156,22 +243,35 @@ export function checkAssistant(directory, options = {}) {
     } catch (e) { fail('FACT_EVIDENCE', `老板事实第 ${i+1} 条：${e.code || e.message}`) }
   }
   if (options.preview) {
+    // 给老板看这个人的那一屏：内容要是档案里的原话，不另写一份摘要。
     let preview=''
-    try { preview=readFileSync(options.preview,'utf8') } catch(e) { fail('PREVIEW_FILE', `过目/确认屏无法读取：${e.code || e.message}`) }
-    if (/[〈<][^>〉\n]+[〉>]/.test(preview)) fail('PREVIEW_PLACEHOLDER', '过目/确认屏仍有未填的占位，必须检查实际要说的内容')
-    const candidates=[...preview.matchAll(/^\s*-\s*候选\s*([^：:\s]+)\s*[：:]\s*(.+)$/gm)]
-    if (candidates.length<2 || candidates.length>3 || new Set(candidates.map(c=>key(c[1]))).size!==candidates.length) fail('CANDIDATES', '过目/确认屏：须有 2—3 个不同的“候选名字：半句由来”，不是固定清单')
-    for (const c of candidates) {
+    try { preview=readFileSync(options.preview,'utf8') } catch(e) { fail('PREVIEW_FILE', `给老板看的那一屏无法读取：${e.code || e.message}`) }
+    if (PLACEHOLDER.test(preview)) fail('PREVIEW_PLACEHOLDER', '给老板看的那一屏仍有未填的占位，必须检查实际要说的内容')
+    for (const c of preview.matchAll(/^\s*-\s*候选\s*([^：:\s]+)\s*[：:]\s*(.+)$/gm)) {
       if (size(c[2])<6) fail('CANDIDATE_ORIGIN', `名字候选“${c[1]}”：缺具体由来`)
       if (samples.some(s=>s.names.some(n=>key(n)===key(c[1])))) fail('CANDIDATE_SAMPLE', `名字候选“${c[1]}”与仓库样例重合`)
     }
-    if (!candidates.some(c=>c[1]===name)) fail('PREVIEW_NAME', '过目/确认屏候选须包含本次档案里的实际名字')
-    const origin=preview.match(/名字由来[：:]\s*(.+)/)?.[1] || ''
-    if (!origin.includes(name) || size(origin)<12) fail('PREVIEW_ORIGIN','过目/确认屏：缺实际名字和名字由来')
-    const story=preview.match(/来路[：:]\s*(.+)/)?.[1] || ''
-    if (size(story)<35 || !/一次|当时|后来|结果|那年|有回|曾/.test(story) || !action.test(story)) fail('PREVIEW_STORY','过目/确认屏：缺来路的一两句具体故事')
+    const corpus = key([id, soul, portrait].join('\n'))
+    const verbatim = (label, text) => {
+      for (const piece of text.split(/……|…|\.\.\.|。|；|;/)) if (size(piece) >= 6 && !corpus.includes(key(piece))) { fail('PREVIEW_VERBATIM', `${label}：“${piece.trim().slice(0,24)}”不是档案里的原话；用 IDENTITY、SOUL 或画像里的句子，不另写摘要`); return }
+    }
+    const pre='(?:她|他|它)?'
+    const mottoLine=lineOf(preview,'信条')
+    if (!mottoLine || key(mottoLine)!==key(motto)) fail('PREVIEW_MOTTO','给老板看的那一屏：缺“信条：”或与档案信条不一致')
+    const origin=lineOf(preview,'名字由来')
+    if (!origin.includes(name) || size(origin)<12) fail('PREVIEW_ORIGIN','给老板看的那一屏：缺实际名字和名字由来')
+    const story=lineOf(preview,'来路')
+    if (size(story)<35 || !/一次|当时|后来|结果|那年|有回|曾/.test(story) || !action.test(story)) fail('PREVIEW_STORY','给老板看的那一屏：缺来路的一两句具体故事')
+    else verbatim('来路', story)
     const reactions=traitRows(preview).filter(t=>traits.some(x=>x.name===t.name) && traitOK(t))
-    if (new Set(reactions.map(t=>t.name)).size<3) fail('PREVIEW_TRAITS','过目/确认屏：须有至少三条与画像对应的性格名字和遇事反应')
+    if (new Set(reactions.map(t=>t.name)).size<3) fail('PREVIEW_TRAITS','给老板看的那一屏：须有至少三条与画像对应的性格名字和遇事反应')
+    for (const t of reactions) verbatim(`性格“${t.name}”`, t.reaction)
+    for (const [label, pattern] of [['是谁',`${pre}是谁`],['怎么说话',`${pre}怎么说话`],['管',`${pre}管`],['不管',`${pre}不管`],['眼里的你',`${pre}眼里的你`]]) {
+      const text = lineOf(preview, pattern)
+      if (size(text) < 8) fail('PREVIEW_PERSONA', `给老板看的那一屏：缺“${label}：”这一行`)
+      else verbatim(label, text)
+    }
+    if (!/\]\([^)]+\)|\[\[[^\]]+\]\]/.test(preview) || !/哪里不像/.test(preview)) fail('PREVIEW_LINK', '给老板看的那一屏：末尾要给能点开的档案位置，并说“哪里不像，直接告诉我改”')
   } else notes.push('未提供 --preview：本次没有核对给老板看的那一屏，不能据此进入过目或上岗。')
   return { ok: errors.length===0, name, errors, notes }
 }
@@ -182,13 +282,21 @@ function main(args) {
     return
   }
   if (!args.length || args.includes('--help')) {
-    console.log('用法：node scripts/check-assistant.mjs <助理文件夹> [--source-root <已选项目或知识库>] [--preview <本次过目或确认屏.md>]\n      node scripts/check-assistant.mjs --list-samples\n只读；通过退出 0，不通过退出 1，用法或运行失败退出 2。过目、上岗必须带 --preview。')
+    console.log('用法：node scripts/check-assistant.mjs --candidates <三个人选.md> [--kind 分身]\n      node scripts/check-assistant.mjs <助理文件夹> [--source-root <已选项目或知识库>] [--candidates <三个人选.md>] [--preview <给老板看这个人的那一屏.md>]\n      node scripts/check-assistant.mjs --list-samples\n只读；通过退出 0，不通过退出 1，用法或运行失败退出 2。给老板看三个人选前跑第一条；写档案前后跑第二条，必须带 --preview。')
     process.exitCode=args.length ? 0 : 2; return
   }
-  const directory=args[0], options={}
+  if (args[0]==='--candidates') {
+    if (!args[1] || args[1].startsWith('--') || (args.length>2 && !(args.length===4 && args[2]==='--kind' && ['分身','助理'].includes(args[3])))) throw new Error('用法：--candidates <三个人选.md> [--kind 分身]')
+    const result=checkCandidates(readFileSync(args[1],'utf8'),{kind:args[3]})
+    console.log(`${result.ok ? '通过' : '不通过'}：三个人选 ${result.names.join('、') || '（未认出）'}（${result.errors.length} 项问题）`)
+    for (const e of result.errors) console.log(`- [${e.code}] ${e.message}`)
+    for (const n of result.notes) console.log(`说明：${n}`)
+    process.exitCode=result.ok ? 0 : 1; return
+  }
+  const directory=args[0], options={}, flags={'--source-root':'sourceRoot','--preview':'preview','--candidates':'candidates'}
   for (let i=1;i<args.length;i+=2) {
-    if (!['--source-root','--preview'].includes(args[i]) || !args[i+1] || args[i+1].startsWith('--')) throw new Error(`不支持或缺值的参数：${args[i]}`)
-    options[args[i]==='--source-root' ? 'sourceRoot' : 'preview']=args[i+1]
+    if (!flags[args[i]] || !args[i+1] || args[i+1].startsWith('--')) throw new Error(`不支持或缺值的参数：${args[i]}`)
+    options[flags[args[i]]]=args[i+1]
   }
   if (directory.startsWith('--')) throw new Error('缺助理文件夹')
   const result=checkAssistant(resolve(directory),options)
