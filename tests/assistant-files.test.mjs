@@ -54,12 +54,12 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.12\.1"/)
-  assert.match(read('README.md'), /^0\.12\.1：/m)
+  assert.match(skill, /version: "0\.12\.2"/)
+  assert.match(read('README.md'), /^0\.12\.2：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
     '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
-    '写真实存在的大学', '985、211', '这所学校确实有这个专业', '不写成真实校友', '不是流程规矩', '要二号的语气，名字用一号的',
+    '院校与专业.md', '三位不同校、不同专业', '校训只照表里写', '这所学校要确实开这个专业', '不写成真实校友', '不是流程规矩', '要二号的语气，名字用一号的',
     '语气写进档案、能随时调', '只改“我怎么说话”这一处', '做事规矩照岗位写', '只换名字', '混搭', '重出', '点选', '回一个序号', '**他没挑定之前不建档**', '他挑定（回序号，或混搭后点头），就是同意',
     '另外两位候选', '## 4. 写全套档案：只按选中的那位展开', '把这个人摆给老板看', '原句', '哪里不像，直接告诉我改', '--candidates', '--preview', '--list-samples'])
     assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
@@ -80,4 +80,32 @@ test('招助理给三个人选：说明里写清一屏八项、怎么选、选�
   for (const phrase of ['--candidates', '--kind 分身', '建完', '原话']) assert.ok(check.includes(phrase), `检查助理: ${phrase}`)
   for (const file of ['references/建助理.md', 'references/总助.md', 'references/内容助理.md', 'references/角色文件写法.md', 'references/检查助理.md', 'SKILL.md'])
     assert.doesNotMatch(read(file), /名字每次现起两三个|每次现起两三个名字|画像那一屏一起给候选/, `${file}: 还留着旧的“一个人、两三个名字”写法`)
+})
+
+test('第一次招总助：开场是欢迎和全景，不像报错、不问开放题，以后新增的领域也归总助、可升级，老板直接确认', () => {
+  const chief = read('references/总助.md'), step1 = chief.split('## 1. 定岗')[1].split('## 2. 摸行情')[0]
+  for (const phrase of ['正常的起点', '欢迎', '不问开放题', 'AI 大管家', '以后新加进来的工作、生活、创业', '升级', '直接确认', '没问题就回“好”', '按老板的资料换成他自己的事', '不要照抄', '你告诉我一两件眼下在忙的事也行', '现在这几块 + 以后新增的各方面由我统筹', '以后新加的领域'])
+    assert.ok(step1.includes(phrase), `总助定岗: ${phrase}`)
+  assert.match(step1, /\*\*不说\*\*“目前还没有现成的总助档案”“职责边界还没定”/)
+  const screen = step1.split('```text')[1].split('```')[0]
+  assert.doesNotMatch(screen, /还没有现成的|职责边界还没定|资料不全|你希望/, '开场样子里不能有像报错的话或开放题')
+  assert.doesNotMatch(screen, /然姐|知秋|山野|麦穗/, '开场样子不用课堂示例')
+  assert.match(read('references/总助调度.md'), /## 以后新加的领域/)
+  assert.match(read('SKILL.md'), /以后新增的工作、生活、创业各方面也归总助统筹/)
+  assert.match(read('references/建助理.md'), /第一次招某个岗位是正常的起点/)
+  assert.match(read('references/内容助理.md'), /第一次招内容助理是正常的起点/)
+})
+
+test('院校与专业表：二十所左右知名高校，每所有校训或“无正式校训”、气质和适合配的语气，校训逐校有官网出处；专业表以通用专业为主', () => {
+  const doc = read('references/院校与专业.md')
+  const rows = [...doc.matchAll(/^\| ([^|\n]+?(?:大学|学院)) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \|$/gm)]
+  assert.ok(rows.length >= 18 && rows.length <= 25, `院校 ${rows.length} 所`)
+  const sources = doc.split('### 校训出处')[1].split('## 专业表')[0]
+  for (const [, school, , motto] of rows) {
+    assert.ok(motto.trim().length >= 4, school)
+    assert.ok(new RegExp(`^- ${school}：https?://\\S+\\.edu\\.cn`, 'm').test(sources), `${school} 缺官网出处`)
+  }
+  assert.match(rows.find(r => r[1] === '北京大学')[3], /无正式校训/)
+  for (const major of ['心理学', '哲学', '社会学', '经济学', '汉语言文学', '法学']) assert.match(doc, new RegExp(`^\\| ${major}`, 'm'))
+  assert.ok(doc.includes('校训不许凭记忆写') && doc.includes('不编真实导师'))
 })

@@ -85,6 +85,12 @@ function bigrams(s) {
 const PROCESS = /查|核|列|报|派|交|记|排|汇总|跟进|对一下|流程|节点|清单|负责人|先办|验收|出处/
 const TEMPER = /笑|乐|急|慌|稳|静|耐心|热情|热乎|温和|和气|直爽|直接|冷静|淡定|好奇|心软|嘴硬|害羞|话多|话少|嗓门|语气|口气|玩笑|逗|夸|安慰|调侃|吐槽|感叹|哈哈|表情|客气|亲近|老朋友|拍拍|叹气|皱眉|眨眼|脸红|不急|不恼|不催|陪/
 const SCHOOL = /([\p{Script=Han}A-Za-z]{2,14}(?:大学|学院))/u
+// 院校表：references/院校与专业.md 里“| 学校 | 城市 | 校训 | …”那张表。写了校训就要和表一致。
+export function loadSchools(file = join(repository, 'references/院校与专业.md')) {
+  const rows = new Map()
+  for (const m of readFileSync(file, 'utf8').matchAll(/^\|\s*([^|\n]+?(?:大学|学院))\s*\|\s*[^|\n]+\|\s*([^|\n]+?)\s*\|/gm)) rows.set(key(m[1]), m[2])
+  return rows
+}
 const reportOf = (s) => s.match(/^\s*(?:[-*]\s*)?(?:她会这样说|他会这样说|它会这样说|这样跟你说|汇报|开口)[：:]\s*[“「"]([\s\S]+?)[”」"]\s*$/m)?.[1]?.trim() || ''
 const numbers = (s) => [...s.normalize('NFKC').matchAll(/\d+/g)].map(m => m[0])
 function overlap(a, b) {
@@ -120,6 +126,16 @@ export function checkCandidates(text, options = {}) {
       const edu = lineOf(p.text, '学历')
       p.school = edu.match(SCHOOL)?.[1] || ''
       if (!p.school || /^(?:某|一所|一家)/.test(p.school) || /某|一所|一家/.test(edu.split(p.school)[0]) || !/本科|硕士|博士|研究生|专科/.test(edu) || size(edu.replace(p.school, '').replace(/本科|硕士|博士|研究生|专科|读的是|专业/g, '')) < 2) fail('CANDIDATE_EDU', `${who}：“学历：”要写真实存在的具体学校名、专业和学位（比如“浙江大学 工商管理 本科”），不写“某财经类本科”`)
+      p.major = (edu.split(p.school)[1] || '').replace(/^[\s，,]+/, '').match(/^([^\s，,。；;（(]+)/)?.[1]?.replace(/专业$/, '') || ''
+      const motto = edu.match(/校训[是为：:]?\s*[“「‘'"]([^”」’'"]+)[”」’'"]/)?.[1]
+      if (motto && p.school) {
+        let table
+        try { table = options.schools || loadSchools() } catch (e) { fail('CANDIDATE_MOTTO', `读不到院校表，不能核校训：${e.code || e.message}`) }
+        const official = table?.get(key(p.school))
+        if (table && !official) fail('CANDIDATE_MOTTO', `${who}：${p.school} 不在院校表里，不写校训（校训不凭记忆写）`)
+        else if (official && /无正式校训/.test(official)) fail('CANDIDATE_MOTTO', `${who}：${p.school} 没有正式校训，不写`)
+        else if (official && key(official) !== key(motto)) fail('CANDIDATE_MOTTO', `${who}：校训“${motto}”和院校表里 ${p.school} 的“${official}”不一致`)
+      }
       const story = lineOf(p.text, '来路')
       if (size(story) < 35 || !/一次|当时|后来|结果|那年|有回|曾/.test(story) || !action.test(story)) fail('CANDIDATE_STORY', `${who}：“来路：”要两三句具体经历，不是履历标签`)
     }
@@ -138,6 +154,7 @@ export function checkCandidates(text, options = {}) {
   if (processHeavy >= 2) warnings.push('提醒：有两位以上的性情写的多是查、核、列、报这类做事动作。做事规矩三位共用，只写在“不管选谁”那一行；三位要差在性情和语气上。')
   const distinct = (label, values) => { if (new Set(values.map(key)).size !== values.length) fail('CANDIDATE_SAME', `三个人选的${label}有重复；要真的不一样，不能只换名字`) }
   if (people.length === 3) {
+    if (!twin) distinct('专业', people.map((p, i) => p.major || `未写专业${i}`));
     if (!twin) distinct('学校', people.map((p, i) => p.school || `未写学校${i}`));
     distinct('名字', people.map(p => p.name)); distinct('头像', people.map(p => p.avatar)); distinct('那段话', people.map(p => p.report)); distinct('“适合”', people.map(p => p.fit))
     for (let a = 0; a < 3; a++) for (let b = a + 1; b < 3; b++) {
