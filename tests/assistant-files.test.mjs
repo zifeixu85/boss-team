@@ -54,8 +54,8 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.12\.3"/)
-  assert.match(read('README.md'), /^0\.12\.3：/m)
+  assert.match(skill, /version: "0\.13\.0"/)
+  assert.match(read('README.md'), /^0\.13\.0：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
     '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
@@ -126,4 +126,13 @@ test('第四轮实测：已有总助先问换还是留、定岗必须讲大管�
   const shown = recruit.split('2. **把这个人摆给老板看**')[1].split('3. **他说哪里不像**')[0].split('```text')[1].split('```')[0]
   assert.doesNotMatch(shown, /草案|派单|入口|待核实/)
   assert.match(read('SKILL.md'), /草案.*入口.*登记.*派单|不说“草案”/)
+})
+
+test('助理入口提示兼容顺序，首位助理只补登记的两个位置，课堂样例链接到登记标题', () => {
+  for (const file of ['SKILL.md', '提示词版.md', 'references/往知识库里写.md']) {
+    const text = read(file)
+    for (const token of ['boss-kb:registration:start', 'boss-kb:registration:end', '知识库档案.md', '01-AI协作/建库档案.md', '单独那份可以收掉']) assert.ok(text.includes(token), file + ' ' + token)
+  }
+  assert.match(read('references/角色文件写法.md'), /只在标记内的“位置”表补“助理”“你是谁这一页”两行/)
+  for (const role of ['总助-知秋', '内容助理-橙子']) assert.match(read('assistants/然姐/助理/' + role + '/会用的家伙.md'), /\[\[AGENTS#知识库登记\]\]/)
 })
