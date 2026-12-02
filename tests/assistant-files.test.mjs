@@ -13,6 +13,8 @@ for (const role of ['总助-知秋', '内容助理-橙子']) {
     const base = `assistants/然姐/助理/${role}`
     for (const name of ['IDENTITY.md', 'SOUL.md', 'MEMORY.md', '会用的家伙.md', '参考/办事手册.md', '招募记录/画像.md', '招募记录/岗位调研.md']) assert.ok(existsSync(join(root, base, name)), name)
     for (const name of ['画像.md', '岗位调研.md', '看家本领.md', '行业门道.md', '示范.md', '起名规则.md']) assert.ok(!existsSync(join(root, base, name)), `不应平铺 ${name}`)
+    const entry = read(`${base}/AGENTS.md`)
+    assert.deepEqual([...entry.matchAll(/\]\(\.\/([^)]+)\)/g)].map(m => m[1]), ['IDENTITY.md', 'SOUL.md', 'MEMORY.md', '会用的家伙.md'])
     const id = read(`${base}/IDENTITY.md`), soul = read(`${base}/SOUL.md`), book = read(`${base}/参考/办事手册.md`)
     assert.deepEqual([...id.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ['我是谁', '我怎么称呼你', '我管什么，不管什么'])
     assert.match(id, /来路和背后的故事/)
@@ -33,9 +35,9 @@ test('样例全部助理内部双链可打开，章锚点存在；外部虚构�
     const s = readFileSync(p, 'utf8')
     for (const [, link] of s.matchAll(/\[\[([^\]]+)\]\]/g)) {
       const [target] = link.replace(/\\\|/g, '|').split('|')
-      if (!target.startsWith('02-关于我/助理/') && target !== '02-关于我/USER') continue
+      if (!target.startsWith('助理/') && target !== '全局/USER') continue
       const [path, anchor] = target.split('#')
-      const file = join(root, 'assistants/然姐', path.replace(/^02-关于我\//, '') + (path.endsWith('.md') ? '' : '.md'))
+      const file = join(root, 'assistants/然姐', path.replace(/^全局\//, '') + (path.endsWith('.md') ? '' : '.md'))
       assert.ok(existsSync(file), `${p}: ${link}`)
       if (anchor) assert.ok(readFileSync(file, 'utf8').split('\n').some((l) => l.replace(/^#+ /, '') === anchor), link)
       count++
@@ -54,8 +56,8 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.14\.0"/)
-  assert.match(read('README.md'), /^0\.14\.0：/m)
+  assert.match(skill, /version: "0\.15\.0"/)
+  assert.match(read('README.md'), /^0\.15\.0：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
     '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
