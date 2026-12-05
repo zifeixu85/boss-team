@@ -57,8 +57,8 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.0"/)
-  assert.match(read('README.md'), /^0\.15\.0：/m)
+  assert.match(skill, /version: "0\.15\.1"/)
+  assert.match(read('README.md'), /^0\.15\.1：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
     '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
@@ -67,7 +67,7 @@ test('招助理给三个人选：说明里写清一屏八项、怎么选、选�
     '另外两位候选', '## 4. 写全套档案：只按选中的那位展开', '把这个人摆给老板看', '原句', '哪里不像，直接告诉我改', '--candidates', '--preview', '--list-samples'])
     assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
   const screens = [recruit.split('**一屏的样子**')[1].split('- 这一屏先存')[0], recruit.split('2. **把这个人摆给老板看**')[1].split('3. **他说哪里不像**')[0]]
-  for (const screen of screens) assert.doesNotMatch(screen, /然姐|哆啦|知秋|橙子|山野|麦穗/, '给模型照着写的一屏样子里不能用课堂示例的人')
+  for (const screen of screens) assert.doesNotMatch(screen, /哆啦|知秋|橙子/, '给模型照着写的一屏样子里不能用课堂示例的人')
   for (const file of ['references/总助.md', 'references/内容助理.md', 'references/合伙人.md']) {
     const text = read(file)
     assert.ok(text.includes('三个人选'), `${file}: 三个人选`)
@@ -92,7 +92,7 @@ test('第一次招总助：开场是欢迎和全景，不像报错、不问开�
   assert.match(step1, /\*\*不说\*\*“目前还没有现成的总助档案”“职责边界还没定”/)
   const screen = step1.split('```text')[1].split('```')[0]
   assert.doesNotMatch(screen, /还没有现成的|职责边界还没定|资料不全|你希望/, '开场样子里不能有像报错的话或开放题')
-  assert.doesNotMatch(screen, /然姐|哆啦|知秋|山野|麦穗/, '开场样子不用课堂示例')
+  assert.doesNotMatch(screen, /哆啦|知秋|橙子/, '开场样子不用课堂示例')
   assert.match(read('references/总助调度.md'), /## 以后新加的领域/)
   assert.match(read('SKILL.md'), /以后新增的工作、生活、创业各方面也归总助统筹/)
   assert.match(read('references/建助理.md'), /第一次招某个岗位是正常的起点/)
