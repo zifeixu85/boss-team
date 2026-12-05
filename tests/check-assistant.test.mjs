@@ -122,8 +122,10 @@ test('本地双链含章锚点可查，来源逃出根目录、软链接和自�
   writeFileSync(p,original.replaceAll('[来源](../../USER.md)','[[USER]]'));assert.deepEqual(f.check().errors,[])
   writeFileSync(p,original.replace('[来源](../../USER.md)','[[USER#我怎么做决定]]'));assert.deepEqual(f.check().errors,[])
   const outside=join(f.temp,'外部.md');cpSync(join(f.sourceRoot,'USER.md'),outside)
-  symlinkSync(outside,join(f.sourceRoot,'外链.md'))
-  for(const link of ['[[../外部]]','[[外链]]','[来源](IDENTITY.md)']) {
+  // Windows 未开开发者模式时不允许建软链接（EPERM），这时只跳过软链接这一项
+  let canLink=true
+  try { symlinkSync(outside,join(f.sourceRoot,'外链.md')) } catch(e) { if(e.code!=='EPERM') throw e; canLink=false; t.diagnostic('本机不允许建软链接，跳过软链接检查') }
+  for(const link of ['[[../外部]]',...(canLink?['[[外链]]']:[]),'[来源](IDENTITY.md)']) {
     writeFileSync(p,original.replace('[来源](../../USER.md)',link));expectCode(f.check(),'FACT_EVIDENCE')
   }
 })
