@@ -51,7 +51,8 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
   assert.doesNotMatch(writing, /IDENTITY (?:不超过 )?40 行|SOUL (?:不超过 )?60 行|上限 60 行/)
   for (const phrase of ['所以它会怎么做', '同一件事只在一份', '老板从三个人选里挑定后，画像逐项']) assert.ok(writing.includes(phrase))
   for (const phrase of ['旧→新路径', '一次改完', '回读验证', '固定三个 IDENTITY 标题不变']) assert.ok(recruit.includes(phrase), phrase)
-  for (const phrase of ['workbench_capabilities', '工作台放开改页面', 'xhs-accounts', '会用的家伙.md', '能做什么', '再次配', '最近验证', '打开一次']) assert.ok(equip.includes(phrase), phrase)
+  for (const phrase of ['workbench_capabilities', '工作台放开改页面', 'xhs-accounts', '会用的家伙.md', '能做什么', '再次配', '最近验证', '打开一次', '都算配好', '不追问']) assert.ok(equip.includes(phrase), phrase)
+  assert.doesNotMatch(equip, /当场做一件老板选的真实小事|没有具体小事先问一句/)
 })
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
