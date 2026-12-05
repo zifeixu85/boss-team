@@ -57,8 +57,8 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.2"/)
-  assert.match(read('README.md'), /^0\.15\.2：/m)
+  assert.match(skill, /version: "0\.15\.3"/)
+  assert.match(read('README.md'), /^0\.15\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
     '做事的规矩三位完全一样', '不管选谁，做事的规矩都一样', '三位差在个性和语气', '不是固定栏目', '同一件真事各说一遍是这一屏的主角', '只有语气和形式不同',
@@ -138,4 +138,14 @@ test('助理入口提示兼容顺序，首位助理只补登记的两个位置�
   }
   assert.match(read('references/角色文件写法.md'), /只在标记内的“位置”表补“助理”“你是谁这一页”两行/)
   for (const role of ['总助-知秋', '内容-橙子']) assert.match(read('assistants/哆啦/助理/' + role + '/会用的家伙.md'), /\[\[AGENTS#知识库登记\]\]/)
+})
+
+test('招人屏亮出岗位调研、上岗给她开自己的对话、叫到谁就用谁的口吻（2026-12-05 A梦）', () => {
+  const recruit = read('references/建助理.md'), call = read('references/叫助理与找工作台.md')
+  for (const phrase of ['**我先查了这个岗位**', '外面怎么要这个岗位', '这一行的门道', '放到你身上', '不能省成一两个链接', '加粗不要把冒号包进去',
+    '给她开一个她自己的对话', 'create_thread', '这里是<名字>的常驻对话', '不改名成新助理', '在她自己的那个对话里试'])
+    assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
+  assert.doesNotMatch(recruit, /把当前对话改名成“<头像> <名字>｜<职责>”/)
+  for (const phrase of ['**读完就是她**', '第一句开头带一次〈头像〉〈名字〉', '不写成“橙子给回了三个角度”这种转述', '在别人的对话里临时叫醒，不改标题'])
+    assert.ok(call.includes(phrase), `叫助理: ${phrase}`)
 })
