@@ -57,7 +57,7 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.3"/)
+  assert.match(skill, /version: "0\.15\.4"/)
   assert.match(read('README.md'), /^0\.15\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
@@ -123,7 +123,7 @@ test('第四轮实测：已有总助先问换还是留、定岗必须讲大管�
   assert.match(chief, /\*\*不夹带分工表\*\*/)
   assert.doesNotMatch(chief, /路由表没意见，回序号时/)
   for (const phrase of ['**每位分行写，不许挤成一段**', '｜〈语气标签', '> 她会这样说', '明显**短**', '明显**热**', '明显**细**', '只写说话方式', '**这一屏只挑人**',
-    '**别让老板久等**', '三分钟内', '预计多久', '只补它列出的那几项', '次要文件放到上岗那一屏之后', '如实说还有哪几样在后面补',
+    '**别让老板久等**', '三分钟内', '预计多久', '只补它列出的那几项', '次要文件放到上岗那一屏之后', '还在补：', '补完我会说一声', '通过才说', '没通过不能停在这里', '下一步你说：',
     '置顶：', '试一句：', '下一步可以说：', '学历：〈IDENTITY', '我先这样分事', '分工就这样', '**常驻对话和置顶**'])
     assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
   const shown = recruit.split('2. **把这个人摆给老板看**')[1].split('3. **他说哪里不像**')[0].split('```text')[1].split('```')[0]
@@ -155,4 +155,15 @@ test('已有总助时招人归总助：别的对话里说的发给总助，招�
   for (const phrase of ['**已经有总助，招人就归总助**', 'send_message_to_thread', '交给〈总助名字〉了', '招人的那条仍是总助的对话，不改名', '还没有总助'])
     assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
   assert.match(read('SKILL.md'), /已有总助的，招人归总助/)
+})
+
+test('外测 1205：会后写回先问后写、统一进度约定、只改内容时配小红书给一句能直接发的话', () => {
+  const skill = read('SKILL.md'), write = read('references/往知识库里写.md'), tools = read('references/配工具.md')
+  assert.ok(skill.includes('- 进度：每做一个超过一分钟、或需要用户等待的步骤，开头说一句“第 x 步（共 y 步）：在做什么，大概几分钟，做完你会看到什么”；超过一分钟中途报一句正在干什么。每一轮回复结尾固定一行“下一步你说：……”，给用户一句能直接复制发送的话；需要用户先确认时，这行写确认用语。'))
+  const back = write.split('## 2.1 会后写回')[1].split('## 3.')[0]
+  for (const phrase of ['**什么都不写**', '【工作台】', '【知识库】', '具体文件', '“可以”', '逐条列出实际改了哪些文件', '下一步你说：']) assert.ok(back.includes(phrase), '会后写回: ' + phrase)
+  assert.match(skill, /会后写回先问后写/)
+  for (const file of ['references/总助.md', 'references/总助调度.md']) assert.match(read(file), /会后写回/, file)
+  for (const [file, n] of [['references/建助理.md', 5], ['references/总助.md', 5], ['references/内容助理.md', 5], ['references/配工具.md', 4]]) assert.ok(read(file).includes(`共 ${n} 步`), file)
+  assert.ok(tools.includes('下一步你说：工作台放开改页面，装好小红书再收回'))
 })

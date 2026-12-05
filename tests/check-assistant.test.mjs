@@ -277,3 +277,25 @@ test('第四轮实测：上岗屏缺学历、置顶、试一句、下一步，�
   }
   writeFileSync(f.preview,original+'派单分工已存为草案，各负责人的接单对话还待核实。\n');expectCode(f.check(),'PLAIN_WORDS')
 })
+test('外测 B3/X1：上岗屏从聊天界面复制成显示文字（没了列表符号、粗体、链接）也按纯文字核对通过，并说明链接核不了',t=>{
+  for(const content of [false,true]){
+    const f=fixture(t,content),name=content?'拾禾':'青衡'
+    edit(f.preview,s=>s.replace(/^- \*\*(.+?)\*\*：/gm,'$1：').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1'))
+    assert.ok(!/\*\*|\]\(|^- /m.test(read(f.preview)))
+    const r=f.check();assert.deepEqual(r.errors,[],name)
+    assert.ok(r.notes.some(n=>n.includes('聊天界面复制')))
+  }
+  const f=fixture(t)
+  edit(f.preview,s=>s.replace(/^- \*\*(.+?)\*\*：/gm,'• $1：').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1'))
+  assert.deepEqual(f.check().errors,[])
+  edit(f.preview,s=>s.replace(/^来路：.+$/m,'来路：她以前在一家大公司当过很多年的高级助理，后来有一次帮老板排好了全年计划，结果大家都很满意。'))
+  expectCode(f.check(),'PREVIEW_VERBATIM')
+})
+test('外测 B3/X1：原稿带粗体、链接时照旧逐项核对；三个人选贴成显示文字时给一句明确提示，不报一串格式错',t=>{
+  const f=fixture(t)
+  edit(f.preview,s=>s.replace(/^档案在：.+$/m,'档案在：**你的知识库里**。'))
+  expectCode(f.check(),'PREVIEW_LINK')
+  const plain=read(f.candidates).replace(/^### /gm,'').replace(/^- \*\*(.+?)\*\*：/gm,'$1：').replace(/^> /gm,'')
+  const r=checkCandidates(plain);assert.equal(r.ok,false);assert.deepEqual(codes(r),['RENDERED_TEXT'])
+  assert.match(r.errors[0].message,/原稿/)
+})

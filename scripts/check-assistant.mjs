@@ -32,6 +32,20 @@ const GENDER = /男生|女生|男性|女性|男人|女人|非二元/
 const AGE = /[\d一二三四五六七八九十两零〇百]+\s*岁/
 const LOOK = /短发|长发|卷发|寸头|头发|马尾|眼镜|衬衫|外套|衣|裙|打扮|穿着|戴着|笑眼|眉|帆布包|身高|面容/
 const PLACEHOLDER = /[〈<][^>〉\n]+[〉>]/
+// 聊天界面复制出来的是显示后的文字：列表符号、粗体、链接都没了。核对前两边都去掉这些格式，只按纯文字比。
+export function toPlainText(s) {
+  return s.replace(/\r/g, '')
+    .replace(/\[\[([^\]|]+)(?:\\?\|([^\]]+))?\]\]/g, (_, a, b) => b || a)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^[ \t]*(?:>[ \t]?)+/gm, '')
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+    .replace(/^[ \t]*(?:[-*+•·▪◦]|\d+[.、)])[ \t]+/gm, '')
+}
+// 原稿里总有列表符号、粗体或链接；一样都没有，多半是从聊天界面复制出来的显示文字。
+export const looksRendered = (s) => !/\*\*|\]\(|\[\[|^\s*#{1,6}\s|^\s*[-*+]\s/m.test(s)
+const RENDERED_NOTE = '这一屏像是从聊天界面复制出来的显示文字（列表符号、粗体、链接都没了）：已按纯文字核对内容，格式不算错；档案位置能不能点开核不了，请在你写好的原稿里确认带着链接。'
+const plainTraitRows = (s) => [...toPlainText(s).matchAll(/^\s*([^：:\n]{2,12})[：:]\s*(.+)$/gm)].map(m => ({ name: m[1].trim(), reaction: m[2] }))
 const lineOf = (s, label) => s.match(new RegExp(`^\\s*(?:[-*]\\s*)?(?:${label})[：:]\\s*(.+)$`, 'm'))?.[1]?.trim() || ''
 const action = /讲|说|报|给|查|核|找|拆|写|记|列|问|读|看|打开|保留|交|标|改|分|排|比较|比对|收|补|整理|联系|确认|归|不把|不靠|不编|不只/
 function traitOK(t) {
@@ -112,6 +126,10 @@ export function checkCandidates(text, options = {}) {
   const errors = [], warnings = [], fail = (code, message) => errors.push({ code, message })
   const notes = ['通过只表示这一屏结构齐全、三段话的数字和关键词对得上、措辞不雷同；学校是否真实存在、该校有没有这个专业，脚本核不了，要自己确认；三位的语气是否一听就不同、结论和要老板定的事是否真的一样、有没有编老板没有的业务，仍要逐条读。']
   const twin = options.kind === '分身'
+  if (looksRendered(text)) {
+    fail('RENDERED_TEXT', '这一屏像是从聊天界面复制出来的显示文字（小标题、列表符号、粗体都没了），三个人选按原稿的格式才分得清每一位。请检查你写好的原稿（带“### 1.”小标题和“- **性情**：”的那份），不是格式写错了。')
+    return { ok: false, names: [], errors, warnings, notes }
+  }
   let samples = []
   try { samples = listSamples(options.samplesRoot) } catch (e) { fail('SAMPLES', e.message) }
   if (PLACEHOLDER.test(text)) fail('CANDIDATE_PLACEHOLDER', '三个人选这一屏仍有未填的占位')
@@ -303,12 +321,15 @@ export function checkAssistant(directory, options = {}) {
     // 给老板看这个人的那一屏：内容要是档案里的原话，不另写一份摘要。
     let preview=''
     try { preview=readFileSync(options.preview,'utf8') } catch(e) { fail('PREVIEW_FILE', `给老板看的那一屏无法读取：${e.code || e.message}`) }
+    const rendered = looksRendered(preview), source = preview
+    if (rendered) notes.push(RENDERED_NOTE)
+    preview = toPlainText(preview)
     if (PLACEHOLDER.test(preview)) fail('PREVIEW_PLACEHOLDER', '给老板看的那一屏仍有未填的占位，必须检查实际要说的内容')
-    for (const c of preview.matchAll(/^\s*-\s*候选\s*([^：:\s]+)\s*[：:]\s*(.+)$/gm)) {
+    for (const c of preview.matchAll(/^\s*(?:-\s*)?候选\s*([^：:\s]+)\s*[：:]\s*(.+)$/gm)) {
       if (size(c[2])<6) fail('CANDIDATE_ORIGIN', `名字候选“${c[1]}”：缺具体由来`)
       if (samples.some(s=>s.names.some(n=>key(n)===key(c[1])))) fail('CANDIDATE_SAMPLE', `名字候选“${c[1]}”与仓库样例重合`)
     }
-    const corpus = key([id, soul, portrait].join('\n'))
+    const corpus = key(toPlainText([id, soul, portrait].join('\n')))
     const verbatim = (label, text) => {
       for (const piece of text.split(/……|…|\.\.\.|。|；|;/)) if (size(piece) >= 6 && !corpus.includes(key(piece))) { fail('PREVIEW_VERBATIM', `${label}：“${piece.trim().slice(0,24)}”不是档案里的原话；用 IDENTITY、SOUL 或画像里的句子，不另写摘要`); return }
     }
@@ -320,7 +341,7 @@ export function checkAssistant(directory, options = {}) {
     const story=lineOf(preview,'来路')
     if (size(story)<35 || !/一次|当时|后来|结果|那年|有回|曾/.test(story) || !action.test(story)) fail('PREVIEW_STORY','给老板看的那一屏：缺来路的一两句具体故事')
     else verbatim('来路', story)
-    const reactions=traitRows(preview).filter(t=>traits.some(x=>x.name===t.name) && traitOK(t))
+    const reactions=plainTraitRows(preview).filter(t=>traits.some(x=>x.name===t.name) && traitOK(t))
     if (new Set(reactions.map(t=>t.name)).size<3) fail('PREVIEW_TRAITS','给老板看的那一屏：须有至少三条与画像对应的性格名字和遇事反应')
     for (const t of reactions) verbatim(`性格“${t.name}”`, t.reaction)
     for (const [label, pattern] of [['是谁',`${pre}是谁`],['怎么说话',`${pre}怎么说话`],['管',`${pre}管`],['不管',`${pre}不管`],['眼里的你',`${pre}眼里的你`]]) {
@@ -328,7 +349,7 @@ export function checkAssistant(directory, options = {}) {
       if (size(text) < 8) fail('PREVIEW_PERSONA', `给老板看的那一屏：缺“${label}：”这一行`)
       else verbatim(label, text)
     }
-    if (!/\]\([^)]+\)|\[\[[^\]]+\]\]/.test(preview) || !/哪里不像/.test(preview)) fail('PREVIEW_LINK', '给老板看的那一屏：末尾要给能点开的档案位置，并说“哪里不像，直接告诉我改”')
+    if ((rendered ? size(lineOf(preview,'档案在')) < 4 : !/\]\([^)]+\)|\[\[[^\]]+\]\]/.test(source)) || !/哪里不像/.test(preview)) fail('PREVIEW_LINK', '给老板看的那一屏：末尾要给能点开的档案位置，并说“哪里不像，直接告诉我改”')
     const edu = lineOf(preview, '学历')
     if (size(edu) < 6) fail('PREVIEW_PERSONA', '给老板看的那一屏：缺“学历：”这一行')
     else verbatim('学历', edu)
