@@ -149,3 +149,10 @@ test('招人屏亮出岗位调研、上岗给她开自己的对话、叫到谁�
   for (const phrase of ['**读完就是她**', '第一句开头带一次〈头像〉〈名字〉', '不写成“橙子给回了三个角度”这种转述', '在别人的对话里临时叫醒，不改标题'])
     assert.ok(call.includes(phrase), `叫助理: ${phrase}`)
 })
+
+test('已有总助时招人归总助：别的对话里说的发给总助，招好给新助理开新对话（2026-12-05 A梦）', () => {
+  const recruit = read('references/建助理.md')
+  for (const phrase of ['**已经有总助，招人就归总助**', 'send_message_to_thread', '交给〈总助名字〉了', '招人的那条仍是总助的对话，不改名', '还没有总助'])
+    assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
+  assert.match(read('SKILL.md'), /已有总助的，招人归总助/)
+})
