@@ -15,8 +15,8 @@ const digest=d=>Object.fromEntries(walk(d).sort().map(p=>[p.slice(d.length),crea
 function fixture(t,content=false,personalize=true) {
   const temp=mkdtempSync(join(tmpdir(),'boss-team-check-'))
   t.after(()=>rmSync(temp,{recursive:true,force:true}))
-  const sourceRoot=join(temp,'库'), old=content?'橙子':'知秋', name=content?'拾禾':'青衡', role=content?'内容助理':'总助'
-  cpSync(join(root,'assistants/然姐'),sourceRoot,{recursive:true})
+  const sourceRoot=join(temp,'库'), old=content?'橙子':'知秋', name=content?'拾禾':'青衡', role=content?'内容':'总助'
+  cpSync(join(root,'assistants/哆啦'),sourceRoot,{recursive:true})
   const dir=join(sourceRoot,'助理',`${role}-${name}`)
   renameSync(join(sourceRoot,'助理',`${role}-${old}`),dir)
   const sample=listSamples().find(s=>s.names.includes(old))
@@ -38,12 +38,12 @@ function fixture(t,content=false,personalize=true) {
   writeFileSync(candidates,candidatesScreen([name,...others],content?['🖍️','🎨','📝']:['📐','🗂️','🛎️']))
   return {temp,dir,sourceRoot,preview,candidates,check(extra={}){return checkAssistant(dir,{sourceRoot,preview,candidates,...extra})}}
 }
-const event='远山 80 份年货，12 月 11 日阿杰合三档方案，价钱等老板定（出处：在办的事/远山年货团购）'
-const rules='不管选谁，做事的规矩都一样：先查这件事谁负责，交出去的回来核对，价钱、招人、对外的话都留给你定。'
+const event='远山二期这周改了 2 版、测试过了，上次同步王姐是 12 月 2 日，已经 7 天没同步（出处：工作/客户项目/远山科技-二期客服助手）'
+const rules='不管选谁，做事的规矩都一样：先查这件事谁负责，交出去的回来核对，报价、承诺、对外的话都留给你定。'
 const people=[
-  {look:'女生，三十一岁，低马尾，帆布包里一本日程本',edu:'中国人民大学 经济学 本科。校训是“实事求是”，她说话只讲有根据的',story:'在食品零售公司做过项目助理。有一次年货活动两边日期对不上，她当时把节点排进一张表，后来说话就越来越短。',traits:['**话少**：别人絮絮叨叨讲十分钟，她安静听完，回一句最要紧的。','**不慌**：事情一下子乱成一团，她语气也不变，照样慢慢说。','**直爽**：觉得方案不行，她当面直接说，不绕弯子。'],report:'远山 80 份，阿杰 12 月 11 日合三档。价钱等你定。',fit:'你喜欢干脆利落，三句话说完。'},
-  {look:'女生，三十六岁，短发，常穿一件橙色毛衣',edu:'中国传媒大学 新闻传播 本科',story:'在连锁门店做过店长助理。有一回节前大家都累得不想说话，她当时挨个给店员带热奶茶、讲笑话，后来她一开口就带着热乎劲。',traits:['**热情**：听到好消息，她比你还高兴，第一句先夸团队 🎉。','**爱开玩笑**：气氛一紧张，她先逗一句，让大家笑出来。','**心软**：看你累了，她会先安慰两句，再说正事。'],report:'然姐～远山那 80 份有进展啦 🎉 阿杰 12 月 11 日就把三档方案合好给你！价钱还等你拍板哦 💪',fit:'你喜欢有人热热闹闹地陪着，带点表情。'},
-  {look:'男生，二十七岁，戴黑框眼镜，衬衫袖子总挽着',edu:'华东师范大学 心理学 硕士',story:'在创业公司给老板做过特助。有一次老板误会了一件事的来龙去脉，他当时把前因后果分点写清，后来他说什么都爱分点讲细。',traits:['**耐心**：你问三遍同一件事，他第三遍还是一样平和地讲。','**好奇**：碰到没见过的情况，他先兴致勃勃地问一句为什么。','**客气**：跟谁说话都用“您好”“辛苦了”，不跟人开玩笑。'],report:'远山这单分三点说：一，要 80 份年货；二，阿杰 12 月 11 日把三档方案合成一份；三，价钱这一项留给您定，其余我会继续跟。',fit:'你喜欢事无巨细，来龙去脉都讲清。'}]
+  {look:'女生，三十一岁，低马尾，帆布包里一本日程本',edu:'中国人民大学 经济学 本科。校训是“实事求是”，她说话只讲有根据的',story:'在咨询公司做过项目助理。有一次两家客户的交付日期撞在一起，她当时把节点排进一张表，后来说话就越来越短。',traits:['**话少**：别人絮絮叨叨讲十分钟，她安静听完，回一句最要紧的。','**不慌**：事情一下子乱成一团，她语气也不变，照样慢慢说。','**直爽**：觉得方案不行，她当面直接说，不绕弯子。'],report:'远山二期改了 2 版，测试过了。12 月 2 日后没同步王姐，已经 7 天。今天发一段？',fit:'你喜欢干脆利落，三句话说完。'},
+  {look:'女生，三十六岁，短发，常穿一件橙色毛衣',edu:'中国传媒大学 新闻传播 本科',story:'在一家活动公司做过执行助理。有一回节前大家都累得不想说话，她当时挨个给同事带热奶茶、讲笑话，后来她一开口就带着热乎劲。',traits:['**热情**：听到好消息，她比你还高兴，第一句先夸团队 🎉。','**爱开玩笑**：气氛一紧张，她先逗一句，让大家笑出来。','**心软**：看你累了，她会先安慰两句，再说正事。'],report:'哆啦～远山二期这周改了 2 版，测试也过啦 🎉 就是王姐那边从 12 月 2 日到现在 7 天没听到消息，今天给她报个喜吧 💪',fit:'你喜欢有人热热闹闹地陪着，带点表情。'},
+  {look:'男生，二十七岁，戴黑框眼镜，衬衫袖子总挽着',edu:'华东师范大学 心理学 硕士',story:'在创业公司给老板做过特助。有一次老板误会了一件事的来龙去脉，他当时把前因后果分点写清，后来他说什么都爱分点讲细。',traits:['**耐心**：你问三遍同一件事，他第三遍还是一样平和地讲。','**好奇**：碰到没见过的情况，他先兴致勃勃地问一句为什么。','**客气**：跟谁说话都用“您好”“辛苦了”，不跟人开玩笑。'],report:'远山二期分三点说：一，这周改了 2 版，测试已经过了；二，上次同步王姐是 12 月 2 日，到今天 7 天；三，要不要今天发一段进展，由您定，我可以先起草。',fit:'你喜欢事无巨细，来龙去脉都讲清。'}]
 function candidatesScreen(names,avatars,patch=x=>x) {
   return `同一件事：${event}\n${rules}\n\n`+people.map((p,i)=>patch(`### ${i+1}. ${avatars[i]} ${names[i]}｜${['三句话说完','热乎、带表情','分点讲细'][i]}\n名字由来：从老板要把两摊事排清楚的需要来，第 ${i+1} 种。\n样子：${p.look}。\n学历：${p.edu}。\n来路：${p.story}\n${p.traits.map(t=>'- '+t).join('\n')}\n> 她会这样说：“${p.report}”\n适合：${p.fit}\n`,i)).join('\n')+'\n回一个序号就行；也可以混搭，比如“要二号的语气，名字用一号的”；都不像就说“重出”。\n'
 }
@@ -82,14 +82,14 @@ for(let n=1;n<=9;n++) test(`画像第 ${n} 块删除会失败，长篇填充不�
 })
 test('三条形容词不算性格，主档丢性格名也会拦住',t=>{
   const f=fixture(t)
-  edit(join(f.dir,'招募记录/画像.md'),s=>s.replace(/- \*\*(节点控|核对控|分工控|记账控)\*\*：[^\n]+/g,'- **$1**：细致、负责、专业。'))
+  edit(join(f.dir,'招募记录/画像.md'),s=>s.replace(/- \*\*(接球控|回音控|分工控|记账控)\*\*：[^\n]+/g,'- **$1**：细致、负责、专业。'))
   expectCode(f.check(),'TRAIT_REACTION')
-  edit(join(f.dir,'IDENTITY.md'),s=>s.replace('- **节点控**：','- **别的名字**：'))
+  edit(join(f.dir,'IDENTITY.md'),s=>s.replace('- **接球控**：','- **别的名字**：'))
   expectCode(f.check(),'IDENTITY_TRAIT')
 })
 test('一句来路和设定元说明都不能过；我是谁首行必须是信条',t=>{
   const f=fixture(t)
-  edit(join(f.dir,'招募记录/画像.md'),s=>replaceSection(s,'## 2. 来路','## 2. 来路\n虚构履历设定为食品零售协调。\n'))
+  edit(join(f.dir,'招募记录/画像.md'),s=>replaceSection(s,'## 2. 来路','## 2. 来路\n虚构履历设定为咨询公司项目协调。\n'))
   edit(join(f.dir,'IDENTITY.md'),s=>s.replace('我的信条：','人物设定是：'))
   for(const c of ['META_PERSON','STORY','IDENTITY_MOTTO']) expectCode(f.check(),c)
 })
@@ -102,7 +102,7 @@ test('方法词清单、缺使用场景或缺动作分别失败',t=>{
 })
 test('缺手册章、打法、自查及完整来回都会失败',t=>{
   const f=fixture(t),p=join(f.dir,'参考/办事手册.md')
-  edit(p,s=>replaceSection(replaceSection(s,'## 行业门道','## 行业门道\n待补。\n'),'## 示范','## 示范\n**然姐**：你好。\n**青衡**：收到。\n').replace(/#### [ABC]\.[\s\S]*?(?=\n###|$)/g,'').replace(/### 交活前的自查清单[\s\S]*?(?=\n## |$)/g,''))
+  edit(p,s=>replaceSection(replaceSection(s,'## 行业门道','## 行业门道\n待补。\n'),'## 示范','## 示范\n**哆啦**：你好。\n**青衡**：收到。\n').replace(/#### [ABC]\.[\s\S]*?(?=\n###|$)/g,'').replace(/### 交活前的自查清单[\s\S]*?(?=\n## |$)/g,''))
   for(const c of ['BOOK_EMPTY','ROUTINES','CHECKLIST','DIALOGUE']) expectCode(f.check(),c)
 })
 test('内容助理只有对话、没有完整稿子不通过',t=>{
@@ -113,7 +113,7 @@ test('内容助理只有对话、没有完整稿子不通过',t=>{
 test('老板事实至少三条；无来源、假引文、错误章节分别失败',t=>{
   const f=fixture(t),p=join(f.dir,'SOUL.md'),original=read(p)
   writeFileSync(p,original.replace(/ 来源：\[来源\][^\n]+/g,''));expectCode(f.check(),'FACT_SOURCE')
-  writeFileSync(p,original.replace('原文：“不让我自己拼两边的报价”','原文：“这是一句来源中根本没有的偏好”'));expectCode(f.check(),'FACT_EVIDENCE')
+  writeFileSync(p,original.replace('原文：“做了的事客户要知道”','原文：“这是一句来源中根本没有的偏好”'));expectCode(f.check(),'FACT_EVIDENCE')
   writeFileSync(p,original.replaceAll('../../USER.md','../../USER.md#不存在'));expectCode(f.check(),'FACT_EVIDENCE')
   writeFileSync(p,original.replace(/### 我眼里[\s\S]*?(?=\n## )/,'### 我眼里的老板\n- 喜欢短句，所以先说结论。\n'));expectCode(f.check(),'BOSS_FACTS')
 })
@@ -162,14 +162,14 @@ test('不带过目屏明确报告未核；检查前后完整目录内容不变',
 })
 test('正文的发货、发消息不能顶替外观；缺年龄和口头话也分别报出',t=>{
   const f=fixture(t)
-  edit(join(f.dir,'招募记录/画像.md'),s=>s.replace('女生，三十一岁。低马尾，帆布包里有一本日程本，常说“先把这次的变化列清楚。”','女生。负责发货和发消息。'))
+  edit(join(f.dir,'招募记录/画像.md'),s=>s.replace('女生，三十一岁。低马尾，帆布包里有一本笔记本，第一页是一张“谁答应了谁什么”的表，常说“先把这次的变化列清楚。”','女生。负责发货和发消息。'))
   for(const c of ['PERSON_AGE','PERSON_LOOK','PERSON_PHRASE']) expectCode(f.check(),c)
 })
 test('招牌打法允许自己的中文标题，不能靠别章的步骤冒充本领',t=>{
   const f=fixture(t),p=join(f.dir,'参考/办事手册.md')
-  edit(p,s=>s.replace('A. 一句含糊的话，变成派出去的活（五步）','先认清交给谁').replace('B. 两个团队，一份团购方案（五步）','收齐一份方案').replace('C. 一次转来几件事（五步）','把并行事情排开'))
+  edit(p,s=>s.replace('A. 一句含糊的话，变成派出去的活（五步）','先认清交给谁').replace('B. 做了很多，客户不知道（五步）','让客户有回音').replace('C. 说好的事，一周没动（五步）','把会上的承诺接住'))
   assert.deepEqual(f.check().errors,[])
-  edit(p,s=>s.replace(/#### 先认清交给谁[\s\S]*?(?=\n####)/,'').replace(/#### 收齐一份方案[\s\S]*?(?=\n####)/,''))
+  edit(p,s=>s.replace(/#### 先认清交给谁[\s\S]*?(?=\n####)/,'').replace(/#### 让客户有回音[\s\S]*?(?=\n####)/,''))
   expectCode(f.check(),'ROUTINES')
 })
 
@@ -195,9 +195,9 @@ test('三个人选：少一位、用样例名、缺样子、具体学校专业�
     [good.replace('校训是“实事求是”','校训是“求真务实”'),'CANDIDATE_MOTTO'],
     [good.replace('学历：华东师范大学 心理学 硕士。','学历：北京大学 心理学 硕士。校训是“思想自由，兼容并包”。'),'CANDIDATE_MOTTO'],
     [good.replace('学历：华东师范大学 心理学 硕士。','学历：深圳大学 心理学 硕士。校训是“自立自律自强”。'),'CANDIDATE_MOTTO'],
-    [good.replace(/来路：在连锁门店[^\n]+/,'来路：做过店长助理。'),'CANDIDATE_STORY'],
-    [good.replace(/她会这样说：“然姐～[^\n]+/,'她会这样说：“今天天气不错，我们下午可以出去走走看看风景，心情会好一点。”'),'CANDIDATE_REPORT'],
-    [good.replace('阿杰 12 月 11 日就把三档方案合好给你','阿杰这几天就把三档方案合好给你'),'CANDIDATE_POINTS'],
+    [good.replace(/来路：在一家活动公司[^\n]+/,'来路：做过执行助理。'),'CANDIDATE_STORY'],
+    [good.replace(/她会这样说：“哆啦～[^\n]+/,'她会这样说：“今天天气不错，我们下午可以出去走走看看风景，心情会好一点。”'),'CANDIDATE_REPORT'],
+    [good.replace('从 12 月 2 日到现在 7 天没听到消息','好几天没听到消息'),'CANDIDATE_POINTS'],
     [good.replace(/^适合：你喜欢有人[^\n]+/m,'适合：很好。'),'CANDIDATE_FIT'],
     [good.replace(/回一个序号[^\n]+/,'就这样。'),'CANDIDATE_CHOICE'],
     [good.replace('### 3. 🛎️ 稳舟','### 3. 〈头像〉〈名字〉'),'CANDIDATE_PLACEHOLDER'],
@@ -211,7 +211,7 @@ test('三个人选只换名字不算三个人：性情、那段话重复或措�
   const first=good.split('### 2.')[0].split('### 1.')[1].split('\n').slice(1).join('\n')
   const copied=good.replace(/(### 2\. 🗂️ 闻笛[^\n]*\n)[\s\S]*?(?=\n### 3\.)/,`$1${first.trimEnd()}`)
   expectCode(checkCandidates(copied),'CANDIDATE_SAME')
-  const echo=good.replace(/她会这样说：“然姐～[^\n]+/,'她会这样说：“远山 80 份，阿杰 12 月 11 日合三档。价钱等你定吧。”')
+  const echo=good.replace(/她会这样说：“哆啦～[^\n]+/,'她会这样说：“远山二期改了 2 版，测试过了。12 月 2 日后没同步王姐，已经 7 天。今天发一段吧？”')
   expectCode(checkCandidates(echo),'CANDIDATE_SAME')
   assert.deepEqual(checkCandidates(good).warnings,[])
   const rulesy=good.replace('**话少**：别人絮絮叨叨讲十分钟，她安静听完，回一句最要紧的。','**节点控**：听到日期，先查来源再记进节点表。').replace('**不慌**：事情一下子乱成一团，她语气也不变，照样慢慢说。','**核对控**：听到做完了，先核成果再报给负责人。')
@@ -219,10 +219,10 @@ test('三个人选只换名字不算三个人：性情、那段话重复或措�
   const r=checkCandidates(rulesy);assert.ok(r.warnings.some(w=>w.includes('做事规矩三位共用')),JSON.stringify(r))
 })
 test('分身的三个人选是三种像你的方式：不要样子学历来路，要“它是谁”；反对你的规矩三种共用',t=>{
-  const screen=`同一件纠结的事：要不要明年把麦穗烘焙开第二家店（出处：复盘/2026-11）\n不管选哪种，做事的规矩都一样：只拿你自己说过的话和定过的规矩反对你，你只坚持不给新事实时不改口，不替你动任何文件。\n\n`+[
-    ['🪞','十年后的我','十年后回头看今天的你，口气慢、不着急，像老朋友喝茶聊天。',['**慢悠悠**：你急着要答案，它先笑一笑，让你别急。','**爱打比方**：讲道理时，它总拿种树、开店这种事打个比方。','**温和**：你说丧气话，它先安慰一句，不跟你争。'],'第二家店，明年先不开。麦穗烘焙还没稳，你说过先做稳。'],
-    ['🌗','没有顾虑的我','什么都敢说的你：嗓门大、爱开玩笑、带表情。',['**直爽**：你绕弯子，它直接一句戳破，还哈哈一笑。','**爱起哄**：你说想干点大的，它先替你兴奋一下 🔥。','**嘴硬心软**：吐槽完你，它又拍拍你肩膀说没事。'],'开第二家店？我也想冲 🔥 可你自己说的“先做稳”还算不算数？麦穗烘焙出品和人手都没稳呢，明年先别开，哈哈。'],
-    ['🌙','最清醒时的我','你最清醒的那个早上：说话冷静、分点、不带情绪。',['**冷静**：你情绪上来时，它语气一点不变，照样平平地说。','**惜字**：能一句说完的，它绝不说两句。','**较真**：你用“大概”“差不多”，它会停下来问你到底是多少。'],'第二家店，分两点看：一，麦穗烘焙一家店的出品和人手还不稳；二，这件事你说过先做稳再扩。结论：明年先不开。'],
+  const screen=`同一件纠结的事：要不要明年招第一个全职员工（出处：复盘/2026-11）\n不管选哪种，做事的规矩都一样：只拿你自己说过的话和定过的规矩反对你，你只坚持不给新事实时不改口，不替你动任何文件。\n\n`+[
+    ['🪞','十年后的我','十年后回头看今天的你，口气慢、不着急，像老朋友喝茶聊天。',['**慢悠悠**：你急着要答案，它先笑一笑，让你别急。','**爱打比方**：讲道理时，它总拿种树、开店这种事打个比方。','**温和**：你说丧气话，它先安慰一句，不跟你争。'],'第一个全职，明年先不招。客户还没稳，你说过先做稳。'],
+    ['🌗','没有顾虑的我','什么都敢说的你：嗓门大、爱开玩笑、带表情。',['**直爽**：你绕弯子，它直接一句戳破，还哈哈一笑。','**爱起哄**：你说想干点大的，它先替你兴奋一下 🔥。','**嘴硬心软**：吐槽完你，它又拍拍你肩膀说没事。'],'招第一个全职？我也想冲 🔥 可你自己说的“先做稳”还算不算数？三家客户都还没稳呢，明年先别招，哈哈。'],
+    ['🌙','最清醒时的我','你最清醒的那个早上：说话冷静、分点、不带情绪。',['**冷静**：你情绪上来时，它语气一点不变，照样平平地说。','**惜字**：能一句说完的，它绝不说两句。','**较真**：你用“大概”“差不多”，它会停下来问你到底是多少。'],'第一个全职，分两点看：一，三家客户的交付还不稳；二，这件事你说过先做稳再扩。结论：明年先不招。'],
   ].map(([a,n,who,traits,say],i)=>`### ${i+1}. ${a} ${n}\n它是谁：${who}\n${traits.map(x=>'- '+x).join('\n')}\n开口：“${say}”\n适合：你${['喜欢慢慢聊、有人陪着想','喜欢说话痛快、带点热闹','喜欢冷静的几句结论'][i]}。\n`).join('\n')+'\n回序号，也可以混搭，都不像就重出。\n'
   assert.deepEqual(checkCandidates(screen,{kind:'分身'}).errors,[])
   expectCode(checkCandidates(screen.replace(/^它是谁：[^\n]+\n/m,''),{kind:'分身'}),'CANDIDATE_TWIN')
@@ -260,8 +260,8 @@ test('三个人选 CLI：缺文件或多余参数退出 2，检查不写文件',
 
 test('第四轮实测：三段话语气没拉开、语气标签写做事、挑人屏夹带分工、说内部话，分别拦',t=>{
   const f=fixture(t),good=read(f.candidates)
-  const flat=good.replace(/> 她会这样说：“然姐～[^\n]+/,'> 她会这样说：“远山那 80 份正在推进，阿杰 12 月 11 日会把三档方案合成一份交给你，价钱这一项还需要你来定。”')
-    .replace(/> 她会这样说：“远山这单分三点[^\n]+/,'> 她会这样说：“远山的 80 份年货，阿杰预计 12 月 11 日合成三档方案，之后请你决定价钱，其余由我继续跟着。”')
+  const flat=good.replace(/> 她会这样说：“哆啦～[^\n]+/,'> 她会这样说：“远山二期这周已经改了 2 版并且测试通过，不过上次同步王姐还是 12 月 2 日，已经 7 天，建议今天发一段进展。”')
+    .replace(/> 她会这样说：“远山二期分三点[^\n]+/,'> 她会这样说：“远山二期这周一共改了 2 版，测试也通过了，王姐那边上次收到同步是 12 月 2 日，到今天整 7 天，今天可以发一段。”')
   expectCode(checkCandidates(flat),'CANDIDATE_TONE')
   expectCode(checkCandidates(good.replace('｜热乎、带表情','｜说话暖，催得动')),'CANDIDATE_LABEL')
   expectCode(checkCandidates(good.replace('### 3. 🛎️ 稳舟｜分点讲细','### 3. 🛎️ 稳舟')),'CANDIDATE_LABEL')

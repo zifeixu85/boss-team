@@ -8,9 +8,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p) => readFileSync(join(root, p), 'utf8')
 const walk = (p) => readdirSync(p, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(p, e.name)) : e.name.endsWith('.md') ? [join(p, e.name)] : [])
 
-for (const role of ['总助-知秋', '内容助理-橙子']) {
+for (const role of ['总助-知秋', '内容-橙子']) {
   test(`${role}：主档完整，参考合并，招募记录独立；每轮读已配工具`, () => {
-    const base = `assistants/然姐/助理/${role}`
+    const base = `assistants/哆啦/助理/${role}`
     for (const name of ['IDENTITY.md', 'SOUL.md', 'MEMORY.md', '会用的家伙.md', '参考/办事手册.md', '招募记录/画像.md', '招募记录/岗位调研.md']) assert.ok(existsSync(join(root, base, name)), name)
     for (const name of ['画像.md', '岗位调研.md', '看家本领.md', '行业门道.md', '示范.md', '起名规则.md']) assert.ok(!existsSync(join(root, base, name)), `不应平铺 ${name}`)
     const entry = read(`${base}/AGENTS.md`)
@@ -21,7 +21,7 @@ for (const role of ['总助-知秋', '内容助理-橙子']) {
     assert.match(id, /所以/)
     assert.match(id, /具体|第一反应|先查|先看|先找/)
     assert.doesNotMatch(id, /完整.*画像在/)
-    assert.match(soul, /我眼里的然姐，所以我这样配合/)
+    assert.match(soul, /我眼里的哆啦，所以我这样配合/)
     assert.match(soul, /开口习惯：/)
     assert.match(soul, /## 每次开始先读什么[\s\S]*?会用的家伙/)
     assert.deepEqual([...book.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ['看家本领', '行业门道', '示范'])
@@ -31,13 +31,13 @@ for (const role of ['总助-知秋', '内容助理-橙子']) {
 
 test('样例全部助理内部双链可打开，章锚点存在；外部虚构业务来源不冒充本仓库拥有', () => {
   let count = 0
-  for (const p of walk(join(root, 'assistants/然姐'))) {
+  for (const p of walk(join(root, 'assistants/哆啦'))) {
     const s = readFileSync(p, 'utf8')
     for (const [, link] of s.matchAll(/\[\[([^\]]+)\]\]/g)) {
       const [target] = link.replace(/\\\|/g, '|').split('|')
       if (!target.startsWith('助理/') && target !== '全局/USER') continue
       const [path, anchor] = target.split('#')
-      const file = join(root, 'assistants/然姐', path.replace(/^全局\//, '') + (path.endsWith('.md') ? '' : '.md'))
+      const file = join(root, 'assistants/哆啦', path.replace(/^全局\//, '') + (path.endsWith('.md') ? '' : '.md'))
       assert.ok(existsSync(file), `${p}: ${link}`)
       if (anchor) assert.ok(readFileSync(file, 'utf8').split('\n').some((l) => l.replace(/^#+ /, '') === anchor), link)
       count++
@@ -67,7 +67,7 @@ test('招助理给三个人选：说明里写清一屏八项、怎么选、选�
     '另外两位候选', '## 4. 写全套档案：只按选中的那位展开', '把这个人摆给老板看', '原句', '哪里不像，直接告诉我改', '--candidates', '--preview', '--list-samples'])
     assert.ok(recruit.includes(phrase), `建助理: ${phrase}`)
   const screens = [recruit.split('**一屏的样子**')[1].split('- 这一屏先存')[0], recruit.split('2. **把这个人摆给老板看**')[1].split('3. **他说哪里不像**')[0]]
-  for (const screen of screens) assert.doesNotMatch(screen, /然姐|知秋|橙子|山野|麦穗/, '给模型照着写的一屏样子里不能用课堂示例的人')
+  for (const screen of screens) assert.doesNotMatch(screen, /然姐|哆啦|知秋|橙子|山野|麦穗/, '给模型照着写的一屏样子里不能用课堂示例的人')
   for (const file of ['references/总助.md', 'references/内容助理.md', 'references/合伙人.md']) {
     const text = read(file)
     assert.ok(text.includes('三个人选'), `${file}: 三个人选`)
@@ -92,7 +92,7 @@ test('第一次招总助：开场是欢迎和全景，不像报错、不问开�
   assert.match(step1, /\*\*不说\*\*“目前还没有现成的总助档案”“职责边界还没定”/)
   const screen = step1.split('```text')[1].split('```')[0]
   assert.doesNotMatch(screen, /还没有现成的|职责边界还没定|资料不全|你希望/, '开场样子里不能有像报错的话或开放题')
-  assert.doesNotMatch(screen, /然姐|知秋|山野|麦穗/, '开场样子不用课堂示例')
+  assert.doesNotMatch(screen, /然姐|哆啦|知秋|山野|麦穗/, '开场样子不用课堂示例')
   assert.match(read('references/总助调度.md'), /## 以后新加的领域/)
   assert.match(read('SKILL.md'), /以后新增的工作、生活、创业各方面也归总助统筹/)
   assert.match(read('references/建助理.md'), /第一次招某个岗位是正常的起点/)
@@ -137,5 +137,5 @@ test('助理入口提示兼容顺序，首位助理只补登记的两个位置�
     for (const token of ['boss-kb:registration:start', 'boss-kb:registration:end', '知识库档案.md', '01-AI协作/建库档案.md', '单独那份可以收掉']) assert.ok(text.includes(token), file + ' ' + token)
   }
   assert.match(read('references/角色文件写法.md'), /只在标记内的“位置”表补“助理”“你是谁这一页”两行/)
-  for (const role of ['总助-知秋', '内容助理-橙子']) assert.match(read('assistants/然姐/助理/' + role + '/会用的家伙.md'), /\[\[AGENTS#知识库登记\]\]/)
+  for (const role of ['总助-知秋', '内容-橙子']) assert.match(read('assistants/哆啦/助理/' + role + '/会用的家伙.md'), /\[\[AGENTS#知识库登记\]\]/)
 })
