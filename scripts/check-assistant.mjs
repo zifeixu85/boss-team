@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read-only, dependency-free checks for the documented Markdown format.
 import { readFileSync, readdirSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve, relative, isAbsolute } from 'node:path'
+import path, { dirname, join, resolve, relative, isAbsolute, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -25,8 +25,17 @@ function sections(s, level = 2) {
   }
   return result
 }
+// 开头里写成列表的一项（“能做什么:”下一行起“  - ……”），也认同一行逗号分开的写法
+const listField = (s, k) => {
+  const fm = s.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1] || ''
+  const m = fm.match(new RegExp(`^${k}:[ \\t]*(.*)((?:\\r?\\n[ \\t]+-[ \\t]*.+)*)`, 'm'))
+  if (!m) return []
+  return [...m[1].split(/[、,，]/), ...m[2].split(/\r?\n/).map(l => l.replace(/^[ \t]+-[ \t]*/, ''))].map(x => x.trim().replace(/^["']|["']$/g, '')).filter(x => x && !/^\[\s*\]$/.test(x))
+}
+const SOUL_HEADINGS = ['我怎么想','我怎么说话','我会说的，和我绝不说的','什么时候我会反对你','每次开始先读什么','我能自己做的','要先问你的','我不做的','定期要做的']
 const section = (s, pattern, level = 2) => sections(s, level).find(x => pattern.test(x.title))?.text || ''
-const catchphrases = (s) => [...s.matchAll(/(?:常说|常问|常挂在嘴边(?:的话)?|口头(?:禅|话))\s*[：:]?\s*[“「"]([^”」"\n]+)[”」"]/g)].map(m => m[1])
+// 口头禅：“常说“……””“口头禅是“……””“挂在嘴边的一句话：「……」”“总爱说『……』”都认；关键词和引号之间最多隔几个字（是、的一句话），不跨句。
+const catchphrases = (s) => [...s.matchAll(/(?:常说|常问|爱说|爱问|总说|老说|常念叨|挂在嘴边|口头(?:禅|话|语))[^“「『"\n。；;！？]{0,8}?[：:]?\s*[“「『"]([^”」』"\n]+)[”」』"]/g)].map(m => m[1])
 const traitRows = (s) => [...s.matchAll(/^\s*(?:[-*]|\d+[.、])\s+(?:\*\*([^*\n]+)\*\*|([^：:\n]{2,12}))[：:]\s*(.+)$/gm)].map(m => ({ name: m[1] || m[2], reaction: m[3] }))
 const GENDER = /男生|女生|男性|女性|男人|女人|非二元/
 const AGE = /[\d一二三四五六七八九十两零〇百]+\s*岁/
@@ -55,6 +64,8 @@ function storyOK(s) {
   return size(s) >= 75 && /在|给|任职|供职/.test(s) && /公司|品牌|总部|门店|团队|机构|医院|学校|零售|工厂|事务所|工作室|平台/.test(s)
     && /做过|负责|管过|协调|任职|编辑|助理|运营|带过/.test(s) && /有一次|一次|有回|那年|曾经|曾把|当时|后来|结果|最终/.test(s) && action.test(s)
 }
+// 样例文件夹叫“职责-名字”（总助-知秋）；只写职责的（总助）没有名字。按本机的路径分隔取文件夹名，Windows 也对。
+export const nameFromFolder = (file, api = path) => api.basename(api.dirname(file)).split('-').slice(1).join('-')
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name)).flatMap(e =>
     e.isDirectory() ? walk(join(dir, e.name)) : e.isFile() && e.name === 'IDENTITY.md' ? [join(dir, e.name)] : [])
@@ -64,7 +75,7 @@ export function listSamples(samplesRoot = join(repository, 'assistants')) {
     const s = readFileSync(p, 'utf8')
     let portrait = ''
     try { portrait = readFileSync(join(dirname(p), '招募记录/画像.md'), 'utf8') } catch (e) { if (e.code !== 'ENOENT') throw e }
-    return { path: p, names: [...new Set([field(s,'名字'), field(s,'名称'), dirname(p).split('/').at(-1).split('-').slice(1).join('-')].filter(Boolean))], motto: field(s,'信条'), avatar: field(s,'头像'), phrases: [...new Set(catchphrases(s + '\n' + portrait))] }
+    return { path: p, names: [...new Set([field(s,'名字'), field(s,'名称'), nameFromFolder(p)].filter(Boolean))], motto: field(s,'信条'), avatar: field(s,'头像'), phrases: [...new Set(catchphrases(s + '\n' + portrait))] }
   })
   if (!samples.length) throw new Error('assistants/ 中没有可读的样例身份，不能跳过撞名检查')
   for (const s of samples) if (!s.names.length || !s.motto || !s.avatar || !s.phrases.length) throw new Error(`样例身份缺名字、信条、头像或口头禅：${s.path}`)
@@ -72,7 +83,7 @@ export function listSamples(samplesRoot = join(repository, 'assistants')) {
 }
 function inside(root, path) {
   const rel = relative(root, path)
-  return rel !== '..' && !rel.startsWith(`..${process.platform === 'win32' ? '\\' : '/'}`) && !isAbsolute(rel)
+  return rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }
 
 // 三个人选那一屏：每位一个“### 1. 〈头像〉〈名字〉”小标题，下面几行固定标签。
@@ -113,6 +124,7 @@ function overlap(a, b) {
   return [...x].filter(g => y.has(g)).length / Math.max(1, Math.min(x.size, y.size))
 }
 const INTERNAL = /草案|派单入口|接单对话|待核实|派单分工/
+const ROUTE_SCREEN = /分工就这样|我先这样分事|^\s*#{1,6}[^\n]*(?:分工|路由表|分事)|^\s*\|[^\n]*(?:交给谁|谁负责|负责人|归谁|谁管|分工|路由)[^\n]*\|/m
 const EMOJI = /\p{Extended_Pictographic}/u
 export function toneOf(report) {
   const t = report.replace(/^\s*>\s?/gm, '')
@@ -193,7 +205,8 @@ export function checkCandidates(text, options = {}) {
       if (people[a].report && people[b].report && overlap(people[a].report, people[b].report) > 0.75) fail('CANDIDATE_SAME', `第 ${a + 1}、${b + 1} 位那段话措辞几乎一样；要点相同，语气和说法要一听就不同`)
     }
   }
-  if (/路由表|分工就这样|派单/.test(text)) fail('CANDIDATE_ROUTE', '挑人这一屏只挑人：分工表放到上岗那一屏最后再确认')
+  // 只是提到“路由表”（比如做事规矩里说“先照路由表查谁负责”）不算；真放了分工：表格、分工小标题、“我先这样分事”“分工就这样”才拦。
+  if (ROUTE_SCREEN.test(text) || /派单/.test(text)) fail('CANDIDATE_ROUTE', '挑人这一屏只挑人：分工表放到上岗那一屏最后再确认')
   if (INTERNAL.test(text)) fail('PLAIN_WORDS', '对老板不说“草案”“派单入口”“接单对话待核实”这类内部话，换成大白话')
   if (people.length === 3 && people.every(p => p.report)) {
     const tones = people.map(p => toneOf(p.report)), lens = tones.map(t => t.length)
@@ -215,6 +228,18 @@ export function checkAssistant(directory, options = {}) {
   const name = field(id,'名字'), motto = field(id,'信条'), avatar = field(id,'头像')
   for (const [label, value] of [['名字',name],['信条',motto],['头像',avatar]]) if (!value || /[<>〈〉]|待定|待起|待选/.test(value)) fail('IDENTITY_FIELD', `IDENTITY：${label}缺少实际内容`)
   if (field(id,'名称') !== name || field(portrait,'名称') !== name || field(soul,'名称') !== name) fail('NAME_CONSISTENCY', 'IDENTITY 名称/名字、画像与 SOUL 的名称须一致')
+  if (id) {
+    if (field(id,'类型') !== '角色') fail('IDENTITY_FIELD', 'IDENTITY：开头“类型”须是“角色”')
+    for (const k of ['职责','管什么','不管什么','怎么叫','更新','确认','隐私']) if (!field(id,k) || PLACEHOLDER.test(field(id,k))) fail('IDENTITY_FIELD', `IDENTITY：开头缺“${k}”或仍是占位`)
+    if (!listField(id,'能做什么').length) fail('IDENTITY_FIELD', 'IDENTITY：开头缺“能做什么”列表（读知识库、写知识库、派活给别的对话、用工作台某个模块，或只写“只讨论”）')
+    if (!/^[是否]$/.test(field(id,'总协调'))) fail('IDENTITY_FIELD', 'IDENTITY：开头“总协调”只写“是”或“否”')
+  }
+  if (soul) {
+    if (field(soul,'类型') !== '角色') fail('SOUL_FIELD', 'SOUL：开头“类型”须是“角色”')
+    for (const k of ['职责','更新','确认','隐私']) if (!field(soul,k)) fail('SOUL_FIELD', `SOUL：开头缺“${k}”`)
+    const titles = sections(soul).map(x => x.title.trim()), missing = SOUL_HEADINGS.filter(h => !titles.includes(h))
+    if (missing.length) fail('SOUL_HEADINGS', `SOUL 九个固定标题一字不改，缺：${missing.join('、')}`)
+  }
   let samples = []
   try { samples = listSamples(options.samplesRoot) } catch (e) { fail('SAMPLES', e.message) }
   const who = section(id, /^我是谁$/), person = section(portrait, /^(?:1[.、]\s*)?这个人/)
@@ -270,12 +295,18 @@ export function checkAssistant(directory, options = {}) {
   if (JSON.stringify(chapters.map(x=>x.title)) !== JSON.stringify(['看家本领','行业门道','示范'])) fail('BOOK_CHAPTERS', '办事手册须依次保留“看家本领 / 行业门道 / 示范”三章')
   for (const title of ['看家本领','行业门道','示范']) if (size(section(book,new RegExp(`^${title}$`)))<80) fail('BOOK_EMPTY', `办事手册“${title}”：缺实际内容，标题或指路不算`)
   const skills = section(book,/^看家本领$/)
-  const methods = [...skills.matchAll(/^\s*\d+[.、]\s+\*\*([^*\n]+)\*\*[。．.]\s*([^\n]+)$/gm)]
+  // 每条“**名字**。什么时候用：……。用了我会：……。”；老板自己的方法（《角色文件写法》“写画像的三条规矩”）可在名字里或名字后标明“（这是老板自己的）”，
+  // 也可以拆成核心想法、做事原则、适用于哪类活、用到的工具四样来写，并排在调研来的通用方法前面。
+  const methods = [...skills.matchAll(/^\s*\d+[.、]\s+\*\*([^*\n]+)\*\*\s*(?:[（(]([^）)\n]{1,24})[）)])?\s*[。．.]\s*([^\n]+)$/gm)]
   if (methods.length<5 || methods.length>8) fail('METHOD_COUNT', `看家本领须有 5—8 条具名方法，每条三句，实际 ${methods.length} 条`)
-  for (const [,n,s] of methods) {
+  const own = methods.map(([,n,tag]) => /自己的/.test(`${n}${tag || ''}`))
+  for (const [i,[,n,,s]] of methods.entries()) {
     const sentences = s.split(/[。！？]/).filter(x=>x.trim())
-    if (sentences.length<2 || !/什么时候用|时使用|时用|用于/.test(sentences[0]||'') || !action.test(sentences[1]||'') || size(sentences[1]||'')<12) fail('METHOD_DETAIL', `本领“${n}”：补“叫什么。什么时候用。用了我会怎么做。”三句`)
+    const three = sentences.length>=2 && /什么时候用|时使用|时用|用于/.test(sentences[0]||'') && action.test(sentences[1]||'') && size(sentences[1]||'')>=12
+    const four = own[i] && /核心想法/.test(s) && /原则/.test(s) && /适用|什么时候用|用于/.test(s) && /工具/.test(s) && action.test(s)
+    if (!three && !four) fail('METHOD_DETAIL', own[i] ? `本领“${n}”（老板自己的）：补“什么时候用。用了我会怎么做。”，或拆成核心想法、做事原则、适用于哪类活、用到的工具四样` : `本领“${n}”：补“叫什么。什么时候用。用了我会怎么做。”三句`)
   }
+  if (own.some((x,i) => x && own.slice(0,i).includes(false))) fail('METHOD_ORDER', '看家本领：老板自己的方法排在最前面，调研来的通用方法放在后面')
   const skillChapter = `## 看家本领\n${skills}`
   const routines = [...sections(skillChapter,3),...sections(skillChapter,4)].filter(x=>!/自查|本领|巡检/.test(x.title) && !/^#{4,6}\s/m.test(x.text))
     .filter(x=> (x.text.match(/^\d+[.、]\s/gm)||[]).length>=4 && (x.text.match(/^\d+[.、]\s/gm)||[]).length<=5)
@@ -284,7 +315,8 @@ export function checkAssistant(directory, options = {}) {
   const checkCount = (checklist.match(/^\s*(?:\d+[.、]|[-*])\s+\S/gm)||[]).length
   if (checkCount<6 || checkCount>10) fail('CHECKLIST', `看家本领：交活前自查须有 6—10 条，实际 ${checkCount} 条`)
   const demo = section(book,/^示范$/)
-  const turns = [...demo.matchAll(/^\s*>?\s*\*\*([^*\n]+)\*\*\s*[：:]\s*([^\n]+)((?:\n>[^\n]+)*)/gm)]
+  // 一轮话可以接着几行“>”；下一行“> **某某**：”是新的一轮，不并进上一轮。
+  const turns = [...demo.matchAll(/^\s*>?\s*\*\*([^*\n]+)\*\*\s*[：:]\s*([^\n]+)((?:\n>(?!\s*\*\*[^*\n]+\*\*\s*[：:])[^\n]+)*)/gm)]
   if (!turns.some((t,i)=>i>0 && t[1]===name && turns[i-1][1]!==name && size(turns[i-1][2])>=8 && size(t[2]+t[3])>=35)) fail('DIALOGUE', '示范：至少一段完整来回，老板有具体请求、助理有实质回应（不能只有表格或两句招呼）')
   if (/内容|小红书|抖音|文案/.test(field(id,'职责'))) {
     const outputs = sections(book,3).filter(x=>/示范产出|示范稿/.test(x.title))

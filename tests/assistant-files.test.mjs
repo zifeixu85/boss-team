@@ -57,7 +57,7 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.4"/)
+  assert.match(skill, /version: "0\.15\.5"/)
   assert.match(read('README.md'), /^0\.15\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
@@ -166,4 +166,14 @@ test('外测 1205：会后写回先问后写、统一进度约定、只改内容
   for (const file of ['references/总助.md', 'references/总助调度.md']) assert.match(read(file), /会后写回/, file)
   for (const [file, n] of [['references/建助理.md', 5], ['references/总助.md', 5], ['references/内容助理.md', 5], ['references/配工具.md', 4]]) assert.ok(read(file).includes(`共 ${n} 步`), file)
   assert.ok(tools.includes('下一步你说：工作台放开改页面，装好小红书再收回'))
+})
+
+test('Codex 显示名：agents/openai.yaml 和另两个工具一样写中文显示名“老板助理团”、中文简介和以 $boss-team 开头的默认提示', () => {
+  const yaml = read('agents/openai.yaml')
+  assert.match(yaml, /^interface:\n/)
+  assert.match(yaml, /^  display_name: "老板助理团"$/m)
+  const short = yaml.match(/^  short_description: "(.+)"$/m)?.[1] || ''
+  assert.ok(/\p{Script=Han}/u.test(short) && !/[A-Za-z]{4,}/.test(short), short)
+  assert.match(yaml, /^  default_prompt: "使用 \$boss-team [^"\n]+"$/m)
+  assert.match(read('SKILL.md'), /^name: boss-team$/m)
 })

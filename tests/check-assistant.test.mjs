@@ -2,11 +2,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cpSync, mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync, renameSync, mkdirSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve, dirname } from 'node:path'
+import { join, resolve, dirname, win32, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { checkAssistant, checkCandidates, listSamples } from '../scripts/check-assistant.mjs'
+import { checkAssistant, checkCandidates, listSamples, nameFromFolder } from '../scripts/check-assistant.mjs'
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..')
 const walk=d=>readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(d,e.name)):e.isFile()?[join(d,e.name)]:[])
 const read=p=>readFileSync(p,'utf8')
@@ -298,4 +298,68 @@ test('外测 B3/X1：原稿带粗体、链接时照旧逐项核对；三个人�
   const plain=read(f.candidates).replace(/^### /gm,'').replace(/^- \*\*(.+?)\*\*：/gm,'$1：').replace(/^> /gm,'')
   const r=checkCandidates(plain);assert.equal(r.ok,false);assert.deepEqual(codes(r),['RENDERED_TEXT'])
   assert.match(r.errors[0].message,/原稿/)
+})
+
+// 0.15.5：Windows 内测（12/5，0.15.3）报的 check-assistant 几处问题，每条先复现再修。
+test('Windows 内测：样例名字从文件夹名取时按系统的路径分隔认，Windows 路径不会把整串路径当名字',()=>{
+  assert.equal(nameFromFolder('C:\\Users\\哆啦\\boss-team\\assistants\\哆啦\\助理\\总助-知秋\\IDENTITY.md',win32),'知秋')
+  assert.equal(nameFromFolder('/Users/哆啦/boss-team/assistants/哆啦/助理/内容-橙子/IDENTITY.md',posix),'橙子')
+  assert.equal(nameFromFolder('C:\\库\\助理\\总助\\IDENTITY.md',win32),'')
+  for(const s of listSamples()) for(const n of s.names) assert.doesNotMatch(n,/[\\/:]/,n)
+  const cli=spawnSync(process.execPath,[script,'--list-samples'],{encoding:'utf8'})
+  assert.equal(cli.status,0,cli.stderr);assert.doesNotMatch(cli.stdout,/[\\/]助理[\\/]|assistants/)
+  assert.doesNotMatch(read(script),/split\('\/'\)/)
+})
+test('Windows 内测：口头禅写成“口头禅是“……””“挂在嘴边的一句话：「……」”也认得出，照抄样例的换个说法也拦',t=>{
+  const phrase='先把这次的变化列清楚。'
+  for(const variant of [`口头禅是“${phrase}”`,`挂在嘴边的一句话：「${phrase}」`,`总爱说『${phrase}』`]) {
+    const f=fixture(t)
+    for(const file of [join(f.dir,'IDENTITY.md'),join(f.dir,'招募记录/画像.md'),f.preview]) edit(file,s=>s.replace(`常说“${phrase}”`,variant))
+    assert.ok(read(join(f.dir,'IDENTITY.md')).includes(variant),variant)
+    assert.deepEqual(f.check().errors,[],variant)
+  }
+  const g=fixture(t,false,false)
+  for(const file of ['IDENTITY.md','招募记录/画像.md']) edit(join(g.dir,file),s=>s.replaceAll('常说“这件谁接？客户知道吗？”','口头禅是“这件谁接？客户知道吗？”'))
+  const r=g.check();expectCode(r,'SAMPLE_PHRASE');assert.ok(!codes(r).includes('PERSON_PHRASE'),JSON.stringify(r.errors))
+})
+test('Windows 内测：三个人选那一屏只是提到“路由表”不算夹带分工；真放了分工表、分事小标题或“分工就这样”照拦',t=>{
+  const f=fixture(t),good=read(f.candidates)
+  const mention=good.replace(rules,'不管选谁，做事的规矩都一样：先照路由表查这件事谁负责，交出去的回来核对，报价、承诺、对外的话都留给你定。')
+  assert.notEqual(mention,good);assert.deepEqual(checkCandidates(mention).errors,[])
+  expectCode(checkCandidates(good+'\n| 哪件事 | 交给谁 |\n|---|---|\n| 远山二期 | 小满 |\n'),'CANDIDATE_ROUTE')
+  expectCode(checkCandidates(good+'\n#### 路由表\n远山二期交给小满。\n'),'CANDIDATE_ROUTE')
+  expectCode(checkCandidates(good+'\n我先这样分事：远山二期交给小满。\n'),'CANDIDATE_ROUTE')
+})
+test('Windows 内测：看家本领按《角色文件写法》写老板自己的方法——名字后标明、拆成四样也认；老板自己的要排最前面',t=>{
+  const f=fixture(t),p=join(f.dir,'参考/办事手册.md')
+  const own='1. **先出最小可用版本**（这是哆啦自己的）。核心想法：一期只做最小能用的那一版。做事原则：新需求不顺手塞进当前版本。适用于：客户加需求、排下一期。用到的工具：客户动态、派单记录。用了我会：问负责的助理这是这一期还是下一期，放下一期的单列给哆啦。'
+  edit(p,s=>s.replace(/^1\. \*\*先出最小可用版本[^\n]+$/m,own).replace(/^[678]\. \*\*[^\n]+\n/gm,''))
+  assert.ok(read(p).includes(own))
+  assert.deepEqual(f.check().errors,[])
+  const original=read(p)
+  writeFileSync(p,original.replace(own,'1. **先出最小可用版本**（这是哆啦自己的）。核心想法：一期只做最小能用的那一版。'));expectCode(f.check(),'METHOD_DETAIL')
+  const lines=original.split('\n'),i=lines.indexOf(own),j=lines.findIndex(l=>l.startsWith('3. **'))
+  ;[lines[i],lines[j]]=[lines[j].replace(/^3\./,'1.'),lines[i].replace(/^1\./,'3.')]
+  writeFileSync(p,lines.join('\n'));expectCode(f.check(),'METHOD_ORDER')
+})
+test('Windows 内测：示范对话连着写、两行“>”之间不空行，第二轮不被吞',t=>{
+  const f=fixture(t),p=join(f.dir,'参考/办事手册.md')
+  edit(p,s=>replaceSection(s,'## 示范','## 示范\n\n全部虚构，演示日期 2026-12-09。下面这段两轮对话连着写，中间不空行。\n\n> **哆啦**：青衡，远山二期这周怎么样了，王姐那边要不要说一声？\n> **青衡**：远山二期这周改了两版，测试也过了；上次同步王姐是 12 月 2 日，已经 7 天。我先起草一段进展，你看过再发。\n> 测试范围和试用日期我空着，等你定。\n\n（先报结论，再报要你定的。）\n'))
+  assert.deepEqual(f.check().errors,[])
+  edit(p,s=>s.replace(/^> \*\*青衡\*\*：[^\n]+\n> 测试范围[^\n]+\n/m,''))
+  expectCode(f.check(),'DIALOGUE')
+})
+test('《角色文件写法》对齐：IDENTITY 开头固定项、SOUL 开头几项和九个固定标题缺了都拦',t=>{
+  const cases=[
+    ['IDENTITY.md',s=>s.replace(/^怎么叫: .+\n/m,''),'IDENTITY_FIELD'],
+    ['IDENTITY.md',s=>s.replace(/^管什么: .+\n/m,''),'IDENTITY_FIELD'],
+    ['IDENTITY.md',s=>s.replace(/^职责: .+\n/m,''),'IDENTITY_FIELD'],
+    ['IDENTITY.md',s=>s.replace(/^能做什么:\n(?:  - .+\n)+/m,''),'IDENTITY_FIELD'],
+    ['IDENTITY.md',s=>s.replace(/^总协调: .+$/m,'总协调: 也许'),'IDENTITY_FIELD'],
+    ['IDENTITY.md',s=>s.replace(/^类型: .+$/m,'类型: 笔记'),'IDENTITY_FIELD'],
+    ['SOUL.md',s=>s.replace(/^职责: .+\n/m,''),'SOUL_FIELD'],
+    ['SOUL.md',s=>s.replace(/^## 定期要做的$/m,'## 平时做的'),'SOUL_HEADINGS'],
+    ['SOUL.md',s=>s.replace(/^## 我会说的，和我绝不说的$/m,'## 我会说的'),'SOUL_HEADINGS'],
+  ]
+  for(const [file,fn,code] of cases){const f=fixture(t);edit(join(f.dir,file),fn);expectCode(f.check(),code)}
 })
