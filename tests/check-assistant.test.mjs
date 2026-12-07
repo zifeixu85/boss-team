@@ -373,3 +373,22 @@ test('《角色文件写法》对齐：IDENTITY 开头固定项、SOUL 开头几
   ]
   for(const [file,fn,code] of cases){const f=fixture(t);edit(join(f.dir,file),fn);expectCode(f.check(),code)}
 })
+
+test('内容助理档案里没有“上次盘点创作资料”的日期：只提醒老板可以说“盘一下我的创作资料”，不算失败（0.15.7）',t=>{
+  const f=fixture(t,true),soul=join(f.dir,'SOUL.md')
+  assert.match(read(soul),/上次盘点创作资料：还没盘/)
+  const r=f.check();assert.deepEqual(r.errors,[]);assert.equal(r.ok,true)
+  assert.ok(r.warnings.some(w=>w.includes('上次盘点创作资料')&&w.includes('盘一下我的创作资料')),JSON.stringify(r.warnings))
+  const cli=spawnSync(process.execPath,[join(root,'scripts/check-assistant.mjs'),f.dir,'--source-root',f.sourceRoot,'--preview',f.preview],{encoding:'utf8',cwd:tmpdir()})
+  assert.equal(cli.status,0,cli.stdout+cli.stderr);assert.match(cli.stdout,/盘一下我的创作资料/)
+  edit(soul,s=>s.replace(/^- 上次盘点创作资料：.*$/m,'- 上次盘点创作资料：先不用（2026-12-09 你说的，想做时说“盘一下我的创作资料”）'))
+  assert.ok(f.check().warnings.some(w=>w.includes('盘一下我的创作资料')),'说过先不用也照样提醒')
+  edit(soul,s=>s.replace(/^- 上次盘点创作资料：.*$/m,'- 上次盘点创作资料：2026-12-09'))
+  assert.deepEqual(f.check().warnings,[])
+  edit(soul,s=>s.replace(/^- 上次盘点创作资料：.*\n/m,''))
+  assert.ok(f.check().warnings.some(w=>w.includes('上次盘点创作资料')),'老用户档案里压根没有这一行也提醒')
+})
+
+test('不是内容助理的不提盘点创作资料',t=>{
+  const r=fixture(t,false).check();assert.deepEqual(r.errors,[]);assert.deepEqual(r.warnings,[])
+})

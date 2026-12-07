@@ -34,6 +34,8 @@ const listField = (s, k) => {
   if (!m) return []
   return [...m[1].split(/[、,，]/), ...m[2].split(/\r?\n/).map(l => l.replace(/^[ \t]+-[ \t]*/, ''))].map(x => x.trim().replace(/^["']|["']$/g, '')).filter(x => x && !/^\[\s*\]$/.test(x))
 }
+// 内容助理 SOUL“定期要做的”里的一行：“上次盘点创作资料：2026-12-09”；写“还没盘”“先不用”的都算没盘过
+export const CREATION_STOCKTAKE = /上次盘点创作资料[：:]\s*\d{4}-\d{1,2}-\d{1,2}/
 const SOUL_HEADINGS = ['我怎么想','我怎么说话','我会说的，和我绝不说的','什么时候我会反对你','每次开始先读什么','我能自己做的','要先问你的','我不做的','定期要做的']
 const section = (s, pattern, level = 2) => sections(s, level).find(x => pattern.test(x.title))?.text || ''
 // 口头禅：“常说“……””“口头禅是“……””“挂在嘴边的一句话：「……」”“总爱说『……』”都认；关键词和引号之间最多隔几个字（是、的一句话），不跨句。
@@ -220,7 +222,7 @@ export function checkCandidates(text, options = {}) {
 }
 
 export function checkAssistant(directory, options = {}) {
-  const errors = [], notes = ['通过只表示结构与来源引文核对通过；事实是否支持理解、故事是否贴合岗位仍需逐条阅读，不代表老板确认或真实招募验收。']
+  const errors = [], warnings = [], notes = ['通过只表示结构与来源引文核对通过；事实是否支持理解、故事是否贴合岗位仍需逐条阅读，不代表老板确认或真实招募验收。']
   const fail = (code, message) => errors.push({ code, message })
   const read = (file) => {
     try { return readText(join(directory, file)) } catch (e) { fail('FILE', `${file}：无法读取（${e.code || e.message}）`); return '' }
@@ -323,6 +325,8 @@ export function checkAssistant(directory, options = {}) {
   if (/内容|小红书|抖音|文案/.test(field(id,'职责'))) {
     const outputs = sections(book,3).filter(x=>/示范产出|示范稿/.test(x.title))
     if (!outputs.some(x=>/标题/.test(x.text) && /正文|口播/.test(x.text) && /配图|画面建议/.test(x.text) && /自查/.test(x.text) && size(x.text)>=200)) fail('CONTENT_OUTPUT', '内容助理：缺完整示范产出（标题、正文或口播、配图或画面建议、自查）')
+    // 老用户的内容助理可能从没盘过创作资料：只提醒，不算失败
+    if (!CREATION_STOCKTAKE.test(soul)) warnings.push(`提醒：${name || '这位内容助理'}的档案里还没有“上次盘点创作资料”的日期（还没盘过，或老板说过先不用）。可以跟老板说一句：想让她把你的定位、说话方式、写法、发过的东西都找齐、以后写稿用上，就对她说“盘一下我的创作资料”。`)
   }
 
   const eyes = section(soul,/我眼里/,3) || section(soul,/我眼里/)
@@ -392,7 +396,7 @@ export function checkAssistant(directory, options = {}) {
     if (!/下一步/.test(preview) || !/工作台/.test(preview) || !/招一个|招一位/.test(preview)) fail('PREVIEW_NEXT', '给老板看的那一屏：要说下一步可以说什么（搭工作台或让她用上工作台、再招一个助理）')
     if (INTERNAL.test(preview)) fail('PLAIN_WORDS', '给老板看的那一屏：不说“草案”“派单入口”“接单对话待核实”这类内部话')
   } else notes.push('未提供 --preview：本次没有核对给老板看的那一屏，不能据此进入过目或上岗。')
-  return { ok: errors.length===0, name, errors, notes }
+  return { ok: errors.length===0, name, errors, warnings, notes }
 }
 
 function main(args) {
@@ -422,6 +426,7 @@ function main(args) {
   const result=checkAssistant(resolve(directory),options)
   console.log(`${result.ok ? '通过' : '不通过'}：${result.name || '未命名助理'}（${result.errors.length} 项问题）`)
   for (const e of result.errors) console.log(`- [${e.code}] ${e.message}`)
+  for (const w of result.warnings) console.log(w)
   for (const n of result.notes) console.log(`说明：${n}`)
   process.exitCode=result.ok ? 0 : 1
 }

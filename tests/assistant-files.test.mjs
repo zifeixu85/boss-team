@@ -57,7 +57,7 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.6"/)
+  assert.match(skill, /version: "0\.15\.7"/)
   assert.match(read('README.md'), /^0\.15\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
@@ -176,4 +176,46 @@ test('Codex 显示名：agents/openai.yaml 和另两个工具一样写中文显�
   assert.ok(/\p{Script=Han}/u.test(short) && !/[A-Za-z]{4,}/.test(short), short)
   assert.match(yaml, /^  default_prompt: "使用 \$boss-team [^"\n]+"$/m)
   assert.match(read('SKILL.md'), /^name: boss-team$/m)
+})
+
+test('内容助理上岗后的第一件事：主动盘创作资料，档案模板只记“写稿前先读创作资料”和上次盘点日期（2026-12-08 A梦）', () => {
+  const soul = read('assistants/哆啦/助理/内容-橙子/SOUL.md')
+  const section = (s, h) => s.split(`## ${h}`)[1].split(/\n## /)[0]
+  assert.match(section(soul, '每次开始先读什么'), /写任何一篇之前\*\*，先读创作资料：知识库登记里“创作资料”一节列的那几份/)
+  const routine = section(soul, '定期要做的')
+  assert.match(routine, /^- 上次盘点创作资料：还没盘$/m)
+  assert.match(routine, /我先检查一下你的知识库，看看你的定位、说话方式、写法、发过的东西都在哪，几分钟，看完给你一张清单确认/)
+  assert.match(routine, /先不用/)
+  assert.match(routine, /盘一下我的创作资料/)
+  assert.match(routine, /清单不另存/)
+  assert.match(section(soul, '我能自己做的'), /这份是我新的写法（或人设、风格），以后写稿都用上[\s\S]*已登记，下次写稿会带上，回复里的‘参考了’能看到/)
+
+  const guide = read('references/内容助理.md')
+  const first = guide.split('## 上岗后的第一件事：盘一下你的创作资料')[1].split('\n## ')[0]
+  assert.ok(first, '内容助理.md 要有“上岗后的第一件事”一节')
+  assert.match(first, /不放在招人过程里/)
+  assert.match(first, /只有内容助理有这一步，别的助理上岗不做/)
+  assert.match(first, /只在当前知识库里读/)
+  for (const use of ['人设与定位', '风格与口吻', '写法', '样本', '不能碰的', '产品事实']) assert.match(first, new RegExp(use))
+  assert.match(first, /只是默认叫法，不是要凑齐的清单/)
+  assert.match(first, /每一样都真打开读/)
+  for (const ask of ['有没有我认错的', '还有哪份我没找到', '手上有没有想让我看的东西']) assert.match(first, new RegExp(ask))
+  assert.match(first, /不替他编他没有的风格/)
+  assert.match(first, /只有一个账号不问/)
+  assert.match(first, /原文件保留/)
+  assert.match(first, /不给他加资料里没有的项，不建空文件凑数/)
+  assert.match(first, /交给老板知识库写进登记里的“创作资料”/)
+  assert.match(first, /清单不另存一份在她的文件夹里/)
+  assert.match(first, /已登记，下次写稿会带上，回复里的‘参考了’能看到/)
+  for (const p of ['02-关于我/小红书账号/哆啦聊 AI 落地.md', '02-关于我/说话方式.md', '02-关于我/边界.md', '05-方法与判断/内容改稿记录.md', '13-作品/']) assert.ok(guide.includes(p), p)
+  // 对老板说的那一屏不出现表名、字段、Skill
+  const screen = first.split('```text')[2].split('```')[0]
+  assert.doesNotMatch(screen, /创作资料表|字段|Skill|登记|用途 \|/)
+  assert.match(guide, /\*\*SOUL · 每次开始先读什么\*\*[^\n]*写稿前先读创作资料/)
+  assert.match(guide, /\*\*SOUL · 定期要做的\*\*[^\n]*上次盘点创作资料：还没盘/)
+
+  const build = read('references/建助理.md')
+  assert.match(build, /\*\*上岗后的第一件事\*\*[^\n]*目前只有内容助理有[^\n]*不推广成人人上岗都盘点/)
+  assert.match(read('SKILL.md'), /\| 盘一下我的创作资料[^\n]*内容助理\.md` 的“上岗后的第一件事”/)
+  assert.match(read('references/检查助理.md'), /上次盘点创作资料：〈日期〉[^\n]*不算失败[^\n]*盘一下我的创作资料/)
 })
