@@ -5,6 +5,8 @@ import path, { dirname, join, resolve, relative, isAbsolute, sep } from 'node:pa
 import { fileURLToPath } from 'node:url'
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+// Windows PowerShell 5 写出的文件开头带 BOM（\uFEFF），读进来先去掉，不然会被判成“开头缺项”
+const readText = (file) => readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
 const plain = (s) => s.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, '$2$1').replace(/[*_`>#]/g, '').trim()
 const key = (s) => plain(s).normalize('NFKC').replace(/[\p{P}\p{Z}\s\uFE0F]/gu, '')
 const size = (s) => [...plain(s)].length
@@ -72,9 +74,9 @@ function walk(dir) {
 }
 export function listSamples(samplesRoot = join(repository, 'assistants')) {
   const samples = walk(samplesRoot).map(p => {
-    const s = readFileSync(p, 'utf8')
+    const s = readText(p)
     let portrait = ''
-    try { portrait = readFileSync(join(dirname(p), '招募记录/画像.md'), 'utf8') } catch (e) { if (e.code !== 'ENOENT') throw e }
+    try { portrait = readText(join(dirname(p), '招募记录/画像.md')) } catch (e) { if (e.code !== 'ENOENT') throw e }
     return { path: p, names: [...new Set([field(s,'名字'), field(s,'名称'), nameFromFolder(p)].filter(Boolean))], motto: field(s,'信条'), avatar: field(s,'头像'), phrases: [...new Set(catchphrases(s + '\n' + portrait))] }
   })
   if (!samples.length) throw new Error('assistants/ 中没有可读的样例身份，不能跳过撞名检查')
@@ -114,7 +116,7 @@ const SCHOOL = /([\p{Script=Han}A-Za-z]{2,14}(?:大学|学院))/u
 // 院校表：references/院校与专业.md 里“| 学校 | 城市 | 校训 | …”那张表。写了校训就要和表一致。
 export function loadSchools(file = join(repository, 'references/院校与专业.md')) {
   const rows = new Map()
-  for (const m of readFileSync(file, 'utf8').matchAll(/^\|\s*([^|\n]+?(?:大学|学院))\s*\|\s*[^|\n]+\|\s*([^|\n]+?)\s*\|/gm)) rows.set(key(m[1]), m[2])
+  for (const m of readText(file).matchAll(/^\|\s*([^|\n]+?(?:大学|学院))\s*\|\s*[^|\n]+\|\s*([^|\n]+?)\s*\|/gm)) rows.set(key(m[1]), m[2])
   return rows
 }
 const reportOf = (s) => s.match(/^\s*(?:>\s*)?(?:[-*]\s*)?(?:她会这样说|他会这样说|它会这样说|这样跟你说|汇报|开口)[：:]\s*[“「"]([\s\S]+?)[”」"]\s*$/m)?.[1]?.trim() || ''
@@ -221,7 +223,7 @@ export function checkAssistant(directory, options = {}) {
   const errors = [], notes = ['通过只表示结构与来源引文核对通过；事实是否支持理解、故事是否贴合岗位仍需逐条阅读，不代表老板确认或真实招募验收。']
   const fail = (code, message) => errors.push({ code, message })
   const read = (file) => {
-    try { return readFileSync(join(directory, file), 'utf8') } catch (e) { fail('FILE', `${file}：无法读取（${e.code || e.message}）`); return '' }
+    try { return readText(join(directory, file)) } catch (e) { fail('FILE', `${file}：无法读取（${e.code || e.message}）`); return '' }
   }
   const id = read('IDENTITY.md'), portrait = read('招募记录/画像.md'), soul = read('SOUL.md'), book = read('参考/办事手册.md')
   for (const file of ['MEMORY.md','招募记录/岗位调研.md']) read(file)
@@ -269,7 +271,7 @@ export function checkAssistant(directory, options = {}) {
   }
   if (options.candidates) {
     let shown = []
-    try { shown = parseCandidates(readFileSync(options.candidates, 'utf8')).map(p => p.name) } catch (e) { fail('CANDIDATES_FILE', `三个人选那一屏无法读取：${e.code || e.message}`) }
+    try { shown = parseCandidates(readText(options.candidates)).map(p => p.name) } catch (e) { fail('CANDIDATES_FILE', `三个人选那一屏无法读取：${e.code || e.message}`) }
     if (shown.length && !shown.some(n => key(n) === key(name))) fail('CANDIDATES_PICK', `档案名字“${name}”不在老板看过的三个人选里；混搭也要用其中一位的名字，否则重出一屏`)
     const rest = shown.filter(n => key(n) !== key(name)).map(key).sort()
     if (shown.length && JSON.stringify(rest) !== JSON.stringify(others.map(o => key(o.name)).sort())) fail('CANDIDATES_PICK', '“另外两位候选”要和三个人选那一屏里没选中的两位对上')
@@ -340,7 +342,7 @@ export function checkAssistant(directory, options = {}) {
       const file = realpathSync(/\.md$/i.test(target) ? target : `${target}.md`)
       if (!sourceRoot || !inside(sourceRoot,file)) throw new Error('来源超出 --source-root，或未给知识库根目录')
       if (inside(realpathSync(directory),file)) throw new Error('不能用助理自己的档案证明老板事实')
-      let source = body(readFileSync(file,'utf8'))
+      let source = body(readText(file))
       if (anchor) {
         const heading = decodeURIComponent(anchor)
         source = [1,2,3,4,5,6].flatMap(l=>sections(source,l)).find(x=>x.title===heading)?.text || ''
@@ -352,7 +354,7 @@ export function checkAssistant(directory, options = {}) {
   if (options.preview) {
     // 给老板看这个人的那一屏：内容要是档案里的原话，不另写一份摘要。
     let preview=''
-    try { preview=readFileSync(options.preview,'utf8') } catch(e) { fail('PREVIEW_FILE', `给老板看的那一屏无法读取：${e.code || e.message}`) }
+    try { preview=readText(options.preview) } catch(e) { fail('PREVIEW_FILE', `给老板看的那一屏无法读取：${e.code || e.message}`) }
     const rendered = looksRendered(preview), source = preview
     if (rendered) notes.push(RENDERED_NOTE)
     preview = toPlainText(preview)
@@ -404,7 +406,7 @@ function main(args) {
   }
   if (args[0]==='--candidates') {
     if (!args[1] || args[1].startsWith('--') || (args.length>2 && !(args.length===4 && args[2]==='--kind' && ['分身','助理'].includes(args[3])))) throw new Error('用法：--candidates <三个人选.md> [--kind 分身]')
-    const result=checkCandidates(readFileSync(args[1],'utf8'),{kind:args[3]})
+    const result=checkCandidates(readText(args[1]),{kind:args[3]})
     console.log(`${result.ok ? '通过' : '不通过'}：三个人选 ${result.names.join('、') || '（未认出）'}（${result.errors.length} 项问题）`)
     for (const e of result.errors) console.log(`- [${e.code}] ${e.message}`)
     for (const w of result.warnings) console.log(w)

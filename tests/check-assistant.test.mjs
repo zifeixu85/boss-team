@@ -349,6 +349,16 @@ test('Windows 内测：示范对话连着写、两行“>”之间不空行，�
   edit(p,s=>s.replace(/^> \*\*青衡\*\*：[^\n]+\n> 测试范围[^\n]+\n/m,''))
   expectCode(f.check(),'DIALOGUE')
 })
+test('Windows PowerShell 5 写的文件开头带 BOM，不被判成开头缺项（0.15.6）',t=>{
+  const f=fixture(t)
+  // BOM 贴在开头的 --- 前面，不去掉的话开头属性读不出来
+  for(const p of [...walk(f.dir),f.preview,f.candidates]) writeFileSync(p,'\uFEFF'+read(p))
+  const r=f.check();assert.deepEqual(r.errors,[])
+  const cli=spawnSync(process.execPath,[join(root,'scripts/check-assistant.mjs'),f.dir,'--source-root',f.sourceRoot,'--candidates',f.candidates,'--preview',f.preview],{encoding:'utf8',cwd:tmpdir()})
+  assert.equal(cli.status,0,cli.stdout+cli.stderr)
+  const c=spawnSync(process.execPath,[join(root,'scripts/check-assistant.mjs'),'--candidates',f.candidates],{encoding:'utf8',cwd:tmpdir()})
+  assert.equal(c.status,0,c.stdout+c.stderr)
+})
 test('《角色文件写法》对齐：IDENTITY 开头固定项、SOUL 开头几项和九个固定标题缺了都拦',t=>{
   const cases=[
     ['IDENTITY.md',s=>s.replace(/^怎么叫: .+\n/m,''),'IDENTITY_FIELD'],
