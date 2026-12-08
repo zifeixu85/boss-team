@@ -35,6 +35,10 @@ const listField = (s, k) => {
   return [...m[1].split(/[、,，]/), ...m[2].split(/\r?\n/).map(l => l.replace(/^[ \t]+-[ \t]*/, ''))].map(x => x.trim().replace(/^["']|["']$/g, '')).filter(x => x && !/^\[\s*\]$/.test(x))
 }
 // 内容助理 SOUL“定期要做的”里的一行：“上次盘点创作资料：2026-12-09”；写“还没盘”“先不用”的都算没盘过
+// SOUL 最前面的“我跟你聊天时”：老助理没有时只提醒，给一句能直接对助理说的话
+export const CHAT_TIP = '在你的 SOUL 最前面加一段“我跟你聊天时”：不超过十行，用“我”写你平时怎么跟我说话，有偏好直说，不说“好的”“没问题”，最后写三句你自己会说的话。'
+// 正文里让助理跳出角色的话；样例只在开头属性写“示例: 是”
+const OUT_OF_ROLE = /课堂虚构|以上是虚构|为何养成|虚构示例|虚构演练|全部虚构/
 export const CREATION_STOCKTAKE = /上次盘点创作资料[：:]\s*\d{4}-\d{1,2}-\d{1,2}/
 const SOUL_HEADINGS = ['我怎么想','我怎么说话','我会说的，和我绝不说的','什么时候我会反对你','每次开始先读什么','我能自己做的','要先问你的','我不做的','定期要做的']
 const section = (s, pattern, level = 2) => sections(s, level).find(x => pattern.test(x.title))?.text || ''
@@ -329,6 +333,16 @@ export function checkAssistant(directory, options = {}) {
     if (!CREATION_STOCKTAKE.test(soul)) warnings.push(`提醒：${name || '这位内容助理'}的档案里还没有“上次盘点创作资料”的日期（还没盘过，或老板说过先不用）。可以跟老板说一句：想让她把你的定位、说话方式、写法、发过的东西都找齐、以后写稿用上，就对她说“盘一下我的创作资料”。`)
   }
 
+  const chat = sections(soul).find(x=>x.title.trim()==='我跟你聊天时')
+  const chatLines = chat ? chat.text.split('\n').filter(l=>l.trim()) : []
+  const chatExamples = chatLines.filter(l=>/^\s*[-*]?\s*例[：:]\s*[“「"]/.test(l)).length
+  const chatFirst = sections(soul)[0]?.title.trim()
+  if (!chat) warnings.push(`提醒：${name || '这位助理'}的 SOUL 还没有“我跟你聊天时”，跟你聊天时容易像在念档案。可以直接对她说：${CHAT_TIP}`)
+  else if (chatExamples<3 || chatLines.length>10 || chatFirst!=='我跟你聊天时') warnings.push(`提醒：${name || '这位助理'}的“我跟你聊天时”要放在 SOUL 最前面、不超过十行、带三句“例：“……””（现在 ${chatLines.length} 行、${chatExamples} 句例句${chatFirst!=='我跟你聊天时'?'、不在最前面':''}）。可以直接对她说：${CHAT_TIP}`)
+  for (const [label,s] of [['IDENTITY',id],['SOUL',soul],['画像',portrait],['MEMORY',read('MEMORY.md')]]) {
+    const hit = body(s).match(OUT_OF_ROLE)
+    if (hit) warnings.push(`提醒：${label} 正文里有“${hit[0]}”这类话，助理读到会跳出角色；删掉，样例只在开头属性写“示例: 是”。`)
+  }
   const eyes = section(soul,/我眼里/,3) || section(soul,/我眼里/)
   const facts = eyes.split('\n').filter(l=>/^\s*[-*]\s+/.test(l))
   if (facts.length<3) fail('BOSS_FACTS', `SOUL“我眼里的老板”：至少三条“老板怎样，所以我怎样”，实际 ${facts.length} 条`)

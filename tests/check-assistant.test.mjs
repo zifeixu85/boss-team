@@ -392,3 +392,28 @@ test('内容助理档案里没有“上次盘点创作资料”的日期：只�
 test('不是内容助理的不提盘点创作资料',t=>{
   const r=fixture(t,false).check();assert.deepEqual(r.errors,[]);assert.deepEqual(r.warnings,[])
 })
+
+test('SOUL 没有“我跟你聊天时”、例句不够或不在最前面：只提醒，并给一句能直接对助理说的话（0.15.8）',t=>{
+  const f=fixture(t,true),soul=join(f.dir,'SOUL.md')
+  assert.ok(!f.check().warnings.some(w=>w.includes('我跟你聊天时')),'样例这一节写全了，不提醒')
+  const chat=read(soul).split('## 我跟你聊天时')[1].split('\n## ')[0]
+  edit(soul,s=>s.replace('## 我跟你聊天时'+chat+'\n',''))
+  let r=f.check();assert.equal(r.ok,true,JSON.stringify(r.errors))
+  assert.ok(r.warnings.some(w=>w.includes('还没有“我跟你聊天时”')&&w.includes('在你的 SOUL 最前面加一段“我跟你聊天时”')),JSON.stringify(r.warnings))
+  const cli=spawnSync(process.execPath,[join(root,'scripts/check-assistant.mjs'),f.dir,'--source-root',f.sourceRoot,'--preview',f.preview],{encoding:'utf8',cwd:tmpdir()})
+  assert.equal(cli.status,0,cli.stdout+cli.stderr);assert.match(cli.stdout,/在你的 SOUL 最前面加一段/)
+  const twoExamples=chat.split('\n').filter(l=>!/^- 例：/.test(l)||!l.includes('全攻略')).join('\n')
+  edit(soul,s=>s.replace(/---\n\n/,'---\n\n## 我跟你聊天时'+twoExamples+'\n'))
+  assert.ok(f.check().warnings.some(w=>/2 句例句/.test(w)),'例句不够三句也提醒')
+})
+
+test('正文里写“以上是虚构经历”“课堂虚构”：提醒删掉，样例只在开头属性写示例: 是（0.15.8）',t=>{
+  const f=fixture(t,false),id=join(f.dir,'IDENTITY.md')
+  assert.deepEqual(f.check().warnings,[])
+  edit(id,s=>s.replace('第一句总问“客户知道吗？”。','第一句总问“客户知道吗？”。以上是虚构经历，用来说明她为何养成这样的习惯。'))
+  const r=f.check();assert.equal(r.ok,true,JSON.stringify(r.errors))
+  assert.ok(r.warnings.some(w=>w.includes('IDENTITY')&&w.includes('跳出角色')),JSON.stringify(r.warnings))
+  edit(join(f.sourceRoot,'USER.md'),s=>s)
+  edit(join(f.dir,'MEMORY.md'),s=>s.replace(/---\n\n/,'---\n\n这是课堂虚构示例。\n'))
+  assert.ok(f.check().warnings.some(w=>w.includes('MEMORY')))
+})

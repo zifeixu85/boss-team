@@ -57,7 +57,7 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.7"/)
+  assert.match(skill, /version: "0\.15\.8"/)
   assert.match(read('README.md'), /^0\.15\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
@@ -218,4 +218,41 @@ test('内容助理上岗后的第一件事：主动盘创作资料，档案模�
   assert.match(build, /\*\*上岗后的第一件事\*\*[^\n]*目前只有内容助理有[^\n]*不推广成人人上岗都盘点/)
   assert.match(read('SKILL.md'), /\| 盘一下我的创作资料[^\n]*内容助理\.md` 的“上岗后的第一件事”/)
   assert.match(read('references/检查助理.md'), /上次盘点创作资料：〈日期〉[^\n]*不算失败[^\n]*盘一下我的创作资料/)
+})
+
+test('助理说话像人：SOUL 最前面“我跟你聊天时”，三位拉开立场，AGENTS 末行，金字塔只管汇报，正文不写课堂虚构（2026-12-09 A梦）', () => {
+  const W = read('references/角色文件写法.md'), B = read('references/建助理.md')
+  const tpl = W.split('正文最前面一节“我跟你聊天时”')[1].split('```markdown')[1].split('```')[0]
+  assert.match(tpl, /^\s*## 我跟你聊天时\n## 我怎么想/)
+  const rule = W.split('### “我跟你聊天时”：她自己跟你说话的样子')[1].split('### “我怎么说话”')[0]
+  for (const s of ['不超过十行', '用“我”写', '不能几位助理抄同一段', '有偏好就直说', '各有优劣', '能一句说完不说两句', '不背履历', '按档案', '按设定', '“好的”“没问题”“很高兴”“希望对你有帮助”“可以直接交代”', '闲聊不用冒号、不列清单、不加粗', '三行是她自己的例句', '只管她平时跟老板聊天', '不对外发送', '不加脏话']) assert.ok(rule.includes(s), s)
+  assert.match(W, /工作汇报和交稿\*\*的内容顺序一律用 Barbara Minto 的金字塔原理[^\n]*不管闲聊和自我介绍/)
+  assert.match(B, /\*\*除了温度，再拉开“立场”\*\*：爱不爱反驳你[^\n]*有没有幽默/)
+  assert.match(B, /\*\*她跟你聊天的样子写在 SOUL 最前面\*\*/)
+  assert.match(B, /10\. SOUL 最前面是“我跟你聊天时”：在、不超过十行、有三句/)
+  for (const p of ['references/角色文件写法.md', 'references/建助理.md', 'SKILL.md']) assert.match(read(p), /最后一行固定写：“读完从第一句起就是〈名字〉本人在说话，照 SOUL 最前面的“我跟你聊天时”来，不提档案，不说自己读了什么。”/, p)
+  assert.match(read('references/检查助理.md'), /“我跟你聊天时”[^\n]*给一条提醒，不算失败[^\n]*在你的 SOUL 最前面加一段/)
+
+  const chats = []
+  for (const [role, who] of [['内容-橙子', '橙子'], ['总助-知秋', '知秋']]) {
+    const base = `assistants/哆啦/助理/${role}`
+    assert.match(read(`${base}/AGENTS.md`), new RegExp(`读完从第一句起就是${who}本人在说话，照 SOUL 最前面的“我跟你聊天时”来，不提档案，不说自己读了什么。\\n$`))
+    const soul = read(`${base}/SOUL.md`)
+    assert.match(soul, /^---\n[\s\S]*?\n---\n\n## 我跟你聊天时\n/, `${role}：这一节在最前面`)
+    const chat = soul.split('## 我跟你聊天时')[1].split('\n## ')[0]
+    const lines = chat.split('\n').filter(l => l.trim())
+    assert.ok(lines.length <= 10, `${role}：不超过十行，实际 ${lines.length}`)
+    assert.equal(lines.filter(l => /^- 例：“/.test(l)).length, 3, `${role}：三句例句`)
+    chats.push(lines.filter(l => /^- 例：/.test(l)).join('\n'))
+  }
+  assert.notEqual(chats[0], chats[1], '两位不能抄同一段')
+
+  // 正文不写课堂虚构这类话；README 标题的（虚构）、开头属性的“示例: 是”可以留
+  const stripFm = s => s.replace(/^---\n[\s\S]*?\n---\n/, '')
+  for (const p of walk(join(root, 'assistants/哆啦'))) {
+    const text = stripFm(readFileSync(p, 'utf8')).replace(/^# .*（虚构）\n/, '')
+    assert.doesNotMatch(text, /课堂虚构|以上是虚构|为何养成|全部虚构|虚构演练|虚构示例|虚构记录|课堂演练|课堂示意|课堂示例|只处理这套虚构/, p)
+  }
+  assert.doesNotMatch(W, /档案里照旧标“全部虚构”|（虚构演练）|（虚构示例）|可以在故事外说明全部虚构/)
+  assert.doesNotMatch(B, /档案里照旧标“全部虚构”/)
 })
