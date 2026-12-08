@@ -57,7 +57,7 @@ test('规则取消主档行数上限；招人、配工具与旧库升级各有�
 
 test('招助理给三个人选：说明里写清一屏八项、怎么选、选定前不建档、建完把这个人摆给老板看', () => {
   const skill = read('SKILL.md'), recruit = read('references/建助理.md'), writing = read('references/角色文件写法.md'), check = read('references/检查助理.md')
-  assert.match(skill, /version: "0\.15\.8"/)
+  assert.match(skill, /version: "0\.15\.9"/)
   assert.match(read('README.md'), /^0\.15\.3：/m)
   for (const phrase of ['三个人选', '没挑定之前不建档', '哪里不像，直接告诉我改', '像你的方式']) assert.ok(skill.includes(phrase), `SKILL: ${phrase}`)
   for (const phrase of ['## 3. 三个人选', '每位只写这八项', '不提前写三套完整档案', '名字和由来、头像、性别年龄和一点外观、学历、来路两三句', '三条性情', '同一件事', '适合什么样的你',
@@ -255,4 +255,10 @@ test('助理说话像人：SOUL 最前面“我跟你聊天时”，三位拉开
   }
   assert.doesNotMatch(W, /档案里照旧标“全部虚构”|（虚构演练）|（虚构示例）|可以在故事外说明全部虚构/)
   assert.doesNotMatch(B, /档案里照旧标“全部虚构”/)
+})
+
+test('旧库升级补“我跟你聊天时”和入口末行；入口是共享文件时写在叫她的那一段（0.15.9）', () => {
+  const recruit = read('references/建助理.md')
+  const upgrade = recruit.slice(recruit.indexOf('## 旧库升级'), recruit.indexOf('## 改岗、撤岗'))
+  for (const phrase of ['SOUL 正文最前面没有“我跟你聊天时”', '只挪不删', '三句她自己的例句', '读完从第一句起就是〈名字〉本人在说话', '共享文件里叫她的那一段', '不另建文件', 'SOUL 第一节是“我跟你聊天时”、入口末行在']) assert.ok(upgrade.includes(phrase), phrase)
 })
