@@ -3,7 +3,7 @@
 老板助理团（boss-team），和老板知识库（boss-kb）、老板工作台（boss-workbench）配套。
 Copyright 2026 A梦 (ameng) · https://github.com/zifeixu85/boss-team
 
-本项目按 Apache License 2.0 授权，全文见同一文件夹里的 `LICENSE`。转发、修改或二次分发时，请保留这份 NOTICE，写明出处：A梦 (ameng) · https://github.com/zifeixu85/boss-team 。
+本项目按 Apache License 2.0 授权，全文见同一文件夹里的 `LICENSE`。转发、修改或二次分发（包括商用）时，请保留这份 NOTICE，注明原作者：A梦 (ameng)。
 
 ## 参考过的公开做法
 

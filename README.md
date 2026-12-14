@@ -106,3 +106,7 @@ git clone -b feat/route-by-owner https://github.com/zifeixu85/boss-team ~/.agent
 只读检查：三个人选那一屏 `node scripts/check-assistant.mjs --candidates "<三个人选.md>"`（分身加 `--kind 分身`）；选定后的档案 `node scripts/check-assistant.mjs "<助理文件夹>" --source-root "<已选项目或知识库>" --candidates "<三个人选.md>" --preview "<建完给老板看的那一屏>"`。用法、通过边界和补写办法见 [检查助理](references/检查助理.md)。
 
 检查示例结构与链接：`node --test tests/*.test.mjs`。旧库升级先列搬移与引用清单，一次确认后执行并逐条回读；不改真实知识库来跑测试。
+
+## 许可与署名
+
+[Apache License 2.0](LICENSE)，欢迎商用和二次开发：可以拿去改、做成服务或产品收费，不用另外申请。只需随附 [LICENSE](LICENSE) 和 [NOTICE.md](NOTICE.md)，注明原作者 A梦 (ameng)，改过的文件标明改过；不要以本项目名称或 A梦 的名义当作官方版本销售。想用名称做联名、拿官方合作或技术支持，联系 A梦（<https://ameng.blog>）。
