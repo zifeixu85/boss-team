@@ -60,31 +60,35 @@
 
 命名规矩：`boss-` 开头的是我们发的工具；`my-` 开头的是按你自己的情况做出来的（比如你在知识库项目里说“让别的项目也能用我的知识库”，确认后由知识库技能生成的 my-kb）。
 
-## 怎么装
+## 安装
 
 先装好 Node.js（检查助理档案的脚本要用它）。在终端输 `node -v` 能看到版本号，就是装过了。
 
-**Codex**：拿到 `boss-team.zip` 后，直接拖进 Codex 的对话框，说：
+**从 GitHub 装（推荐）**：把下面这段话发给 Codex 或 Claude Code：
+
+> 帮我从 GitHub 装这个 Skill（用 main 主分支），所有项目都能用：https://github.com/zifeixu85/boss-team
+> （电脑上没有 git 的话，就下载主分支的压缩包来装）
+
+AI 会下载 `main` 主分支，复制到 `~/.agents/skills/boss-team`；电脑上有 `~/.claude` 文件夹的，再复制一份到 `~/.claude/skills/boss-team`。装好不用重启，新开一个对话就能用。以后要更新，把同一段话再发一次。
+
+**用课程压缩包装**：手上有课程发的 `boss-team.zip`，直接拖进 Codex 或 Claude Code 的对话框，说：
 
 > 这个压缩包是课程工具「老板助理团」，帮我装好，所有项目都能用。
 
-AI 会把它复制到 `~/.agents/skills/boss-team`；电脑上有 `~/.claude` 文件夹的，再复制一份到 `~/.claude/skills/boss-team`。装好不用重启 Codex，新开一个对话就能用。
-
-**Claude Code**：同样把压缩包拖进对话说上面那句话；或者自己在终端里跑（解压后要能看到 `~/.claude/skills/boss-team/SKILL.md`，多出一层 `boss-team` 文件夹就把里面的东西挪上来）：
+Claude Code 也可以自己在终端里解压（解压后要能看到 `~/.claude/skills/boss-team/SKILL.md`，多出一层 `boss-team` 文件夹就把里面的东西挪上来）：
 
 ```bash
 mkdir -p ~/.claude/skills/boss-team
 unzip -o boss-team.zip -d ~/.claude/skills/boss-team
 ```
 
-装好新开一个 Claude Code 会话就能用。
-
 **三个工具的顺序**：先装老板知识库（boss-kb）建库、接资料；再装本工具招助理；最后装老板工作台（boss-workbench），在网页上看结果，并给助理配工具。三个工具各管一块（见上一节），彼此读同一个知识库。有知识库就沿用它；还没建库，也能在当前项目里先招总助；没打开项目，助理会先问你把资料放在哪。
 
-**开发者**：也可以直接克隆仓库。当前改动在 `feat/route-by-owner` 分支：
+**自己用 git 装**：装 `main` 主分支，这是给大家用的稳定版；其他分支是开发中的，不要装：
 
 ```bash
-git clone -b feat/route-by-owner https://github.com/zifeixu85/boss-team ~/.agents/skills/boss-team
+git clone -b main https://github.com/zifeixu85/boss-team.git "$HOME/.agents/skills/boss-team"   # Codex
+git clone -b main https://github.com/zifeixu85/boss-team.git "$HOME/.claude/skills/boss-team"   # Claude Code
 ```
 
 ## 现成的助理配置
